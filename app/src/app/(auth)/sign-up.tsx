@@ -6,6 +6,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useDispatch } from 'react-redux';
 import { useLoginMutation, useSignupMutation } from '@/store/auth/authApi';
 import { setCredentials } from '@/store/auth/authSlice';
+import { clearOnboarding } from '@/store/onboarding/onboardingSlice';
+import { describeApiError } from '@/store/utils/errors';
+import { ActivityIndicator } from 'react-native';
+import { colors, elevation, fonts } from '@/theme'
 
 const Signup = () => {
   const router = useRouter()
@@ -16,29 +20,47 @@ const Signup = () => {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [agreed, setAgreed] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
 
 
   const [signup]=useSignupMutation();
   const [login] = useLoginMutation();
   const dispatch = useDispatch();
+  const validate = () => {
+    if (!fullName.trim()) return 'Enter your full name.'
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return 'Enter an email like name@example.com.'
+    if (password.length < 8) return 'Use at least 8 characters for your password.'
+    if (password !== confirmPassword) return "The two passwords don't match."
+    return null
+  }
+
   const handleSignup = async () => {
+    const problem = validate()
+    setErrorMessage(problem)
+    if (problem || submitting) return
+    setSubmitting(true)
     try{
       await signup({
-        full_name:fullName,
-        email,
+        full_name:fullName.trim(),
+        email:email.trim(),
         password,
       }).unwrap();
 
-      const loginResponse = await login({ email, password }).unwrap();
+      const loginResponse = await login({ email: email.trim(), password }).unwrap();
       dispatch(setCredentials({
         accessToken: loginResponse.tokens.access,
         refreshToken: loginResponse.tokens.refresh,
         user: loginResponse.user,
       }));
-      router.replace('/pages/Home');
+      // New accounts have no profile yet: set goals before the dashboard.
+      dispatch(clearOnboarding());
+      router.replace('/(onboarding)/Goals');
     }catch(error){
-      console.log("Registration Failed: ",error);
+      setErrorMessage(describeApiError(error, "Couldn't create your account. Check your details and try again."));
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -55,38 +77,38 @@ const Signup = () => {
         >
           <View style={styles.brandRow}>
             <View style={styles.logoCircle}>
-              <Sparkles size={20} color="#fff" />
+              <Sparkles size={20} color={colors.onPrimary} />
             </View>
-            <Text style={styles.brandText}>NutriLens AI</Text>
+            <Text style={styles.brandText}>NutriLens</Text>
           </View>
 
           <View>
-            <Text style={{ fontSize: 40, fontWeight: "bold" }}>Create account</Text>
-            <Text style={{ fontSize: 18, color: "gray" }}>Start your health journey today</Text>
+            <Text style={{ fontSize: 32, lineHeight: 40, fontFamily: fonts.bold, color: colors.onSurface }}>Create account</Text>
+            <Text style={{ fontFamily: fonts.regular, fontSize: 18, color: colors.onSurfaceVariant }}>Start your health journey today</Text>
 
             <View style={{ marginTop: 30 }}>
               {/* Full Name */}
-              <Text style={styles.label}>FULL NAME</Text>
+              <Text style={styles.label}>Full name</Text>
               <View style={styles.inputWrapper}>
-                <User size={18} color="gray" style={styles.icon} />
+                <User size={18} color={colors.onSurfaceVariant} style={styles.icon} />
                 <TextInput
                   placeholder="John Doe"
                   onChangeText={setFullName}
                   value={fullName}
-                  placeholderTextColor="gray"
+                  placeholderTextColor={colors.placeholder}
                   style={styles.input}
                 />
               </View>
 
               {/* Email */}
-              <Text style={[styles.label, { marginTop: 20 }]}>EMAIL</Text>
+              <Text style={[styles.label, { marginTop: 20 }]}>Email</Text>
               <View style={styles.inputWrapper}>
-                <Mail size={18} color="gray" style={styles.icon} />
+                <Mail size={18} color={colors.onSurfaceVariant} style={styles.icon} />
                 <TextInput
                   placeholder="test@example.com"
                   onChangeText={setEmail}
                   value={email}
-                  placeholderTextColor="gray"
+                  placeholderTextColor={colors.placeholder}
                   keyboardType='email-address'
                   autoCapitalize='none'
                   style={styles.input}
@@ -94,43 +116,43 @@ const Signup = () => {
               </View>
 
               {/* Password */}
-              <Text style={[styles.label, { marginTop: 20 }]}>PASSWORD</Text>
+              <Text style={[styles.label, { marginTop: 20 }]}>Password</Text>
               <View style={styles.inputWrapper}>
-                <Lock size={18} color="gray" style={styles.icon} />
+                <Lock size={18} color={colors.onSurfaceVariant} style={styles.icon} />
                 <TextInput
                   placeholder="*******"
                   onChangeText={setPassword}
                   value={password}
-                  placeholderTextColor="gray"
+                  placeholderTextColor={colors.placeholder}
                   secureTextEntry={!showPassword}
                   style={styles.input}
                 />
-                <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                <TouchableOpacity accessibilityLabel={showPassword ? 'Hide password' : 'Show password'} accessibilityRole="button" hitSlop={15} onPress={() => setShowPassword(!showPassword)}>
                   {showPassword ? (
-                    <EyeOff size={18} color="gray" />
+                    <EyeOff size={18} color={colors.onSurfaceVariant} />
                   ) : (
-                    <Eye size={18} color="gray" />
+                    <Eye size={18} color={colors.onSurfaceVariant} />
                   )}
                 </TouchableOpacity>
               </View>
 
               {/* Confirm Password */}
-              <Text style={[styles.label, { marginTop: 20 }]}>CONFIRM PASSWORD</Text>
+              <Text style={[styles.label, { marginTop: 20 }]}>Confirm password</Text>
               <View style={styles.inputWrapper}>
-                <Lock size={18} color="gray" style={styles.icon} />
+                <Lock size={18} color={colors.onSurfaceVariant} style={styles.icon} />
                 <TextInput
                   placeholder="*******"
                   onChangeText={setConfirmPassword}
                   value={confirmPassword}
-                  placeholderTextColor="gray"
+                  placeholderTextColor={colors.placeholder}
                   secureTextEntry={!showConfirmPassword}
                   style={styles.input}
                 />
-                <TouchableOpacity onPress={() => setShowConfirmPassword(!showConfirmPassword)}>
+                <TouchableOpacity accessibilityLabel={showConfirmPassword ? 'Hide password' : 'Show password'} accessibilityRole="button" hitSlop={15} onPress={() => setShowConfirmPassword(!showConfirmPassword)}>
                   {showConfirmPassword ? (
-                    <EyeOff size={18} color="gray" />
+                    <EyeOff size={18} color={colors.onSurfaceVariant} />
                   ) : (
-                    <Eye size={18} color="gray" />
+                    <Eye size={18} color={colors.onSurfaceVariant} />
                   )}
                 </TouchableOpacity>
               </View>
@@ -140,9 +162,11 @@ const Signup = () => {
                 style={styles.termsRow}
                 activeOpacity={0.7}
                 onPress={() => setAgreed(!agreed)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: agreed }}
               >
                 <View style={[styles.checkbox, agreed && styles.checkboxChecked]}>
-                  {agreed && <Check size={14} color="#fff" />}
+                  {agreed && <Check size={14} color={colors.onPrimary} />}
                 </View>
                 <Text style={styles.termsText}>
                   I agree to the{" "}
@@ -153,27 +177,17 @@ const Signup = () => {
               </TouchableOpacity>
             </View>
 
+            {errorMessage && <Text accessibilityLiveRegion="polite" style={styles.errorText}>{errorMessage}</Text>}
             {/* Sign up button */}
-            <TouchableOpacity activeOpacity={0.8} onPress={handleSignup} disabled={!agreed}>
-              <View style={[styles.signInButton, !agreed && styles.signInButtonDisabled]}>
-                <Text style={styles.signInText}>Sign up</Text>
-                <ArrowRight size={22} color="white" style={{ marginLeft: 8 }} />
+            <TouchableOpacity activeOpacity={0.8} onPress={handleSignup} disabled={!agreed || submitting} accessibilityRole="button" accessibilityState={{ disabled: !agreed || submitting, busy: submitting }}>
+              <View style={[styles.signInButton, (!agreed || submitting) && styles.signInButtonDisabled]}>
+                {submitting && <ActivityIndicator color={colors.onPrimary} style={{ marginRight: 8 }} />}
+                <Text style={styles.signInText}>{submitting ? 'Creating account…' : 'Create account'}</Text>
+                <ArrowRight size={22} color={colors.onPrimary} style={{ marginLeft: 8 }} />
               </View>
             </TouchableOpacity>
 
             <View>
-              <View style={styles.dividerRow}>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>OR CONTINUE WITH</Text>
-                <View style={styles.dividerLine} />
-              </View>
-
-              <TouchableOpacity activeOpacity={0.7}>
-                <View style={styles.googleButton}>
-                  <Text style={styles.gLetter}>G</Text>
-                  <Text style={styles.googleText}>Continue with Google</Text>
-                </View>
-              </TouchableOpacity>
 
               <View style={styles.footerRow}>
                 <Text style={styles.footerText}>Already have an account? </Text>
@@ -196,7 +210,7 @@ export default Signup
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: colors.surface,
     padding: 16,
   },
   brandRow: {
@@ -210,42 +224,37 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 50,
-    backgroundColor: "#0071E3",
+    backgroundColor: colors.primary,
     justifyContent: "center",
     alignItems: "center",
   },
   brandText: {
     fontSize: 20,
-    fontWeight: "700",
-    color: "#111",
+    fontFamily: fonts.bold,
+    color: colors.onSurface,
   },
   label: {
     fontSize: 12,
-    fontWeight: "600",
-    color: "#444",
-    letterSpacing: 0.5,
+    fontFamily: fonts.semibold,
+    color: colors.onSurfaceVariant,
     marginBottom: 8,
   },
   inputWrapper: {
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#ddd",
+    borderColor: colors.outlineVariant,
     borderRadius: 30,
     paddingHorizontal: 16,
     height: 55,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
   },
   icon: {
     marginRight: 10,
   },
   input: {
     flex: 1,
-    fontSize: 16,
-    color: "#000",
+    fontFamily: fonts.regular, fontSize: 16,
+    color: colors.onSurface,
   },
   termsRow: {
     flexDirection: "row",
@@ -257,86 +266,52 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 5,
     borderWidth: 1.5,
-    borderColor: "#bbb",
+    borderColor: colors.outline,
     marginRight: 10,
     marginTop: 2,
     justifyContent: "center",
     alignItems: "center",
   },
   checkboxChecked: {
-    backgroundColor: "#0071E3",
-    borderColor: "#0071E3",
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   termsText: {
-    fontSize: 14,
-    color: "gray",
+    fontFamily: fonts.regular, fontSize: 14,
+    color: colors.onSurfaceVariant,
     flex: 1,
     lineHeight: 20,
   },
   termsLink: {
-    color: "#0071E3",
-    fontWeight: "600",
+    color: colors.primary,
+    fontFamily: fonts.semibold,
   },
   signInButton: {
-    backgroundColor: "#0071E3",
+    backgroundColor: colors.primary,
     paddingVertical: 16,
     borderRadius: 50,
     marginTop: 20,
     justifyContent: "center",
     alignItems: "center",
     flexDirection: "row",
-    shadowColor: "#0071E3",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 6,
+    ...elevation.level3,
   },
   signInButtonDisabled: {
-    backgroundColor: "#9DC4EE",
-    shadowOpacity: 0,
-    elevation: 0,
+    backgroundColor: colors.primaryContainer,
+    ...elevation.level1,
   },
   signInText: {
-    color: "white",
+    color: colors.onPrimary,
     fontSize: 18,
-    fontWeight: "700",
+    fontFamily: fonts.bold,
   },
-  dividerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginVertical: 25,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: "#e0e0e0",
-  },
-  dividerText: {
-    marginHorizontal: 10,
-    fontSize: 12,
-    fontWeight: "600",
-    color: "gray",
-    letterSpacing: 0.5,
-  },
-  googleButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "#e0e0e0",
-    borderRadius: 50,
-    paddingVertical: 16,
-  },
-  gLetter: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "#EA4335",
-    marginRight: 10,
-  },
-  googleText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#111",
+  errorText: {
+    color: colors.error,
+    fontFamily: fonts.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 16,
+    textAlign: 'center',
   },
   footerRow: {
     flexDirection: "row",
@@ -344,12 +319,12 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   footerText: {
-    fontSize: 15,
-    color: "gray",
+    fontFamily: fonts.regular, fontSize: 15,
+    color: colors.onSurfaceVariant,
   },
   footerLink: {
     fontSize: 15,
-    color: "#0071E3",
-    fontWeight: "700",
+    color: colors.primary,
+    fontFamily: fonts.bold,
   },
 })

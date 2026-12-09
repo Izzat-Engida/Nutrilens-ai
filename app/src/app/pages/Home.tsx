@@ -1,151 +1,178 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native'
-import React from 'react'
+import React, { useState } from 'react'
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import CalorieHome from '@/components/CalorieHome'
-import BentoCards from '@/components/BentoCards'
-import RecentCards from '@/components/RecentCards'
-import { Sparkles, ArrowRight, Bell } from 'lucide-react-native'
 import { useRouter } from 'expo-router'
+import { ChevronRight, Sparkles } from 'lucide-react-native'
+import TodaySummary from '@/components/TodaySummary'
+import TodayMeals from '@/components/TodayMeals'
+import Card from '@/components/ui/Card'
 import { useAppSelector } from '@/store/hooks'
 import { useGetMealsQuery } from '@/store/meals/mealsApi'
+import { useGetDailyNutritionQuery } from '@/store/nutrition/nutritionApi'
 import { useGetRecommendationsQuery } from '@/store/recommendations/recommendationsApi'
-import { firstFoodName, mealCalories } from '@/store/utils/meals'
-import { formatClock, greetingForNow, isoDate, userInitials } from '@/store/utils/dates'
+import { greetingForNow, isoDate, userInitials } from '@/store/utils/dates'
+import { useLoggingStreak } from '@/hooks/useLoggingStreak'
+import { colors, fonts, spacing } from '@/theme'
 
 const Home = () => {
   const router = useRouter()
   const user = useAppSelector((state) => state.auth.user)
-  const { data: meals = [], isLoading } = useGetMealsQuery({ date: isoDate() })
-  const { data: recommendations = [] } = useGetRecommendationsQuery()
-  const insight = recommendations.find((item) => !item.is_read) ?? recommendations[0]
-  const recentMeals = meals.slice(0, 4).map((meal) => ({
-    icon: 'drumstick' as const,
-    foodName: firstFoodName(meal),
-    calories: mealCalories(meal),
-    time: formatClock(meal.consumed_at),
-  }))
+  const meals = useGetMealsQuery({ date: isoDate() })
+  const nutrition = useGetDailyNutritionQuery()
+  const recommendations = useGetRecommendationsQuery()
+  const streak = useLoggingStreak()
+  const [refreshing, setRefreshing] = useState(false)
+
+  const list = recommendations.data ?? []
+  const insight = list.find((item) => !item.is_read) ?? list[0]
+
+  const refresh = async () => {
+    setRefreshing(true)
+    await Promise.allSettled([meals.refetch(), nutrition.refetch(), recommendations.refetch()])
+    setRefreshing(false)
+  }
 
   return (
-    <SafeAreaView style={style.container}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
-        <View style={style.header}>
-          <View>
-            <Text style={style.greeting}>{greetingForNow()}</Text>
-            <Text style={style.name}>{user?.first_name || 'there'}</Text>
-          </View>
-          <View style={style.rightSection}>
-            <TouchableOpacity style={style.bellContainer} onPress={() => router.push('/pages/Insights')}>
-              <Bell size={22} color="#222" />
-            </TouchableOpacity>
-            <TouchableOpacity style={style.avatar} onPress={() => router.push('/pages/Profile')}>
-              <Text style={style.avatarText}>{userInitials(user?.first_name, user?.last_name, user?.email)}</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-        <CalorieHome />
-        <BentoCards />
-        <TouchableOpacity
-          onPress={() => router.push('/pages/Meals/recommendation')}
-          style={style.insightCard}
-        >
-          <View style={style.insightIcon}>
-            <Sparkles size={30} color="#0066CC" />
-          </View>
-          <View style={{ flex: 1, marginHorizontal: 12 }}>
-            <Text style={style.insightEyebrow}>AI INSIGHT</Text>
-            <Text style={style.insightText} numberOfLines={2}>
-              {insight?.message ?? 'Generate recommendations to get a personal insight.'}
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} colors={[colors.primary]} />}
+      >
+        <View style={styles.header}>
+          <View style={styles.headerText}>
+            <Text style={styles.greeting}>{greetingForNow()},</Text>
+            <Text style={styles.name} numberOfLines={1}>
+              {user?.first_name || 'there'}
             </Text>
+            {streak > 1 && <Text style={styles.streak}>{streak}-day logging streak</Text>}
           </View>
-          <ArrowRight size={24} color="#000" />
-        </TouchableOpacity>
-        {isLoading ? <ActivityIndicator color="#0071E3" /> : <RecentCards data={recentMeals} />}
+          <Pressable
+            accessibilityLabel="Open profile"
+            accessibilityRole="button"
+            onPress={() => router.push('/pages/Profile')}
+            style={styles.avatar}
+          >
+            <Text style={styles.avatarText}>{userInitials(user?.first_name, user?.last_name, user?.email)}</Text>
+          </Pressable>
+        </View>
+
+        <TodaySummary />
+
+        {meals.isLoading ? (
+          <ActivityIndicator color={colors.primary} style={styles.loading} />
+        ) : (
+          <TodayMeals meals={meals.data ?? []} />
+        )}
+
+        {insight && (
+          <Card onPress={() => router.push('/pages/Insights')} accessibilityLabel={`Tip: ${insight.title}. Open insights`} style={styles.tip}>
+            <View style={styles.tipRow}>
+              <View style={styles.tipIcon}>
+                <Sparkles size={20} color={colors.primary} />
+              </View>
+              <View style={styles.tipText}>
+                <Text style={styles.tipTitle} numberOfLines={1}>
+                  {insight.title}
+                </Text>
+                <Text style={styles.tipMessage} numberOfLines={2}>
+                  {insight.message}
+                </Text>
+              </View>
+              <ChevronRight size={20} color={colors.onSurfaceVariant} />
+            </View>
+          </Card>
+        )}
       </ScrollView>
     </SafeAreaView>
   )
 }
 
 export default Home
-const style = StyleSheet.create({
+
+const styles = StyleSheet.create({
   container: {
+    backgroundColor: colors.background,
     flex: 1,
-    backgroundColor: '#f5f5f7',
+  },
+  content: {
+    paddingBottom: spacing.xxxl,
   },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 20,
-    paddingBottom: 10,
+    flexDirection: 'row',
+    gap: spacing.lg,
+    paddingBottom: spacing.xl,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.lg,
+  },
+  headerText: {
+    flex: 1,
+    minWidth: 0,
   },
   greeting: {
-    fontSize: 18,
-    color: '#6B7280',
-    marginBottom: 6,
+    color: colors.onSurfaceVariant,
+    fontFamily: fonts.regular,
+    fontSize: 16,
   },
   name: {
-    fontSize: 34,
-    fontWeight: '700',
-    color: '#111827',
+    color: colors.onSurface,
+    fontFamily: fonts.bold,
+    fontSize: 28,
+    lineHeight: 36,
   },
-  rightSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  bellContainer: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
+  streak: {
+    color: colors.success,
+    fontFamily: fonts.medium,
+    fontSize: 13,
+    marginTop: 2,
   },
   avatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#111827',
-    justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: colors.inverseSurface,
+    borderRadius: 24,
+    height: 48,
+    justifyContent: 'center',
+    width: 48,
   },
   avatarText: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  insightCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fff',
-    padding: 20,
-    margin: 10,
-    borderRadius: 15,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-    marginBottom: 30,
-  },
-  insightIcon: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#0066cc42',
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-  },
-  insightEyebrow: {
-    color: '#0066CC',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  insightText: {
-    color: 'black',
+    color: colors.inverseOnSurface,
+    fontFamily: fonts.semibold,
     fontSize: 16,
+  },
+  loading: {
+    marginTop: spacing.xxxl,
+  },
+  tip: {
+    marginHorizontal: spacing.xl,
+    marginTop: spacing.xxl,
+  },
+  tipRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  tipIcon: {
+    alignItems: 'center',
+    backgroundColor: colors.primaryContainer,
+    borderRadius: 20,
+    height: 40,
+    justifyContent: 'center',
+    width: 40,
+  },
+  tipText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  tipTitle: {
+    color: colors.onSurface,
+    fontFamily: fonts.semibold,
+    fontSize: 15,
+  },
+  tipMessage: {
+    color: colors.onSurfaceVariant,
+    fontFamily: fonts.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 2,
   },
 })

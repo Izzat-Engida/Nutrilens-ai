@@ -2,10 +2,12 @@ import {
   View, Text, StyleSheet, TouchableOpacity,
   ScrollView, NativeSyntheticEvent, NativeScrollEvent, LayoutChangeEvent
 } from 'react-native'
+import type { ScrollViewInstance } from 'react-native';
 import React, { useState, useRef, useEffect } from 'react'
 import { SafeAreaView } from "react-native-safe-area-context";
 import {setOnboardingData} from "@/store/onboarding/onboardingSlice";
 import { useDispatch } from 'react-redux';
+import { colors, radius, fonts } from '@/theme'
 
 const cmToInches = (cm: number) => Math.round(cm / 2.54)
 const inchesToCm = (inches: number) => Math.round(inches * 2.54)
@@ -52,7 +54,7 @@ const RulerPicker = ({
   min, max, value, unit, onChange,
   majorEvery = 5, formatMajorLabel, formatBigValue,
 }: RulerPickerProps) => {
-  const scrollRef = useRef<ScrollView>(null)
+  const scrollRef = useRef<ScrollViewInstance>(null)
   const [containerWidth, setContainerWidth] = useState(0)
   const [liveValue, setLiveValue] = useState(value)
   const hasMounted = useRef(false)
@@ -148,7 +150,7 @@ const AboutYou = () => {
     <View style={styles.container}>
 
       <View>
-        <Text style={[styles.subheading, { fontSize: 13, marginBottom: 10, letterSpacing: 1 }]}>SEX</Text>
+        <Text style={[styles.subheading, { fontFamily: fonts.semibold, fontSize: 14, color: colors.onSurface, marginBottom: 10, }]}>Sex</Text>
         <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 24 }}>
           {["Female", "Male", "Other"].map((label, index) => (
             <TouchableOpacity key={label} onPress={() => {
@@ -161,21 +163,17 @@ const AboutYou = () => {
               )
             }}>
               <View style={[styles.genderCard, {
-                borderColor: (sex === index) ? "#0071E3" : "#f5f5f7",
-                shadowColor: (sex === index) ? "#0071E3" : "transparent",
-                shadowOpacity: (sex === index) ? 0.15 : 0,
-                shadowRadius: (sex === index) ? 10 : 0,
-                shadowOffset: { width: 0, height: 4 },
-                backgroundColor: (sex === index) ? "#0071e31d" : "#f5f5f7"
+                borderColor: (sex === index) ? colors.primary : colors.surfaceVariant,
+                backgroundColor: (sex === index) ? colors.primaryContainer : colors.surfaceVariant
               }]}
               >
-                <Text style={[styles.subheading, { fontSize: 16, fontWeight: "800", color: (sex === index) ? "#0071E3" : "#000" }]}>{label}</Text>
+                <Text style={[styles.subheading, { fontSize: 16, fontFamily: fonts.bold, color: (sex === index) ? colors.primary : colors.onSurface }]}>{label}</Text>
               </View>
             </TouchableOpacity>
           ))}
         </View>
 
-        <Text style={[styles.subheading, { fontSize: 13, marginBottom: 4, letterSpacing: 1 }]}>AGE</Text>
+        <Text style={[styles.subheading, { fontFamily: fonts.semibold, fontSize: 14, color: colors.onSurface, marginBottom: 4, }]}>Age</Text>
         <RulerPicker min={13} max={100} value={age} unit="yrs" majorEvery={5} onChange={(value)=>{
           setAge(value)
           dispatch(
@@ -186,7 +184,7 @@ const AboutYou = () => {
         }} />
 
         <View style={styles.labelRow}>
-          <Text style={[styles.subheading, { fontSize: 13, letterSpacing: 1 }]}>HEIGHT</Text>
+          <Text style={[styles.subheading, { fontFamily: fonts.semibold, fontSize: 14, color: colors.onSurface, }]}>Height</Text>
           <UnitToggle options={["cm", "ft"]} selected={heightUnit} onSelect={(u) => setHeightUnit(u as "cm" | "ft")} />
         </View>
         {heightUnit === "cm" ? (
@@ -222,7 +220,7 @@ const AboutYou = () => {
         )}
 
         <View style={styles.labelRow}>
-          <Text style={[styles.subheading, { fontSize: 13, letterSpacing: 1 }]}>WEIGHT</Text>
+          <Text style={[styles.subheading, { fontFamily: fonts.semibold, fontSize: 14, color: colors.onSurface, }]}>Weight</Text>
           <UnitToggle options={["kg", "lb"]} selected={weightUnit} onSelect={(u) => setWeightUnit(u as "kg" | "lb")} />
         </View>
         {weightUnit === "kg" ? (
@@ -262,7 +260,7 @@ export default AboutYou
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#fff",
+    backgroundColor: colors.surface,
     paddingHorizontal: 20,
     paddingTop: 20,
   },
@@ -271,14 +269,14 @@ const styles = StyleSheet.create({
   },
   heading: {
     fontSize: 28,
-    fontWeight: "800",
-    color: "#000",
+    fontFamily: fonts.bold,
+    color: colors.onSurface,
     marginBottom: 8,
   },
   subheading: {
     fontSize: 15,
-    fontWeight: "400",
-    color: "gray",
+    fontFamily: fonts.regular,
+    color: colors.onSurfaceVariant,
     lineHeight: 20,
   },
   labelRow: {
@@ -290,7 +288,7 @@ const styles = StyleSheet.create({
   },
   genderCard: {
     borderWidth: 2,
-    borderColor: "#d1d1d6",
+    borderColor: colors.outline,
     borderRadius: 50,
     paddingVertical: 14,
     paddingHorizontal: 18,
@@ -302,22 +300,22 @@ const styles = StyleSheet.create({
   // ruler picker
   rulerBigValue: {
     fontSize: 34,
-    fontWeight: "800",
-    color: "#000",
+    fontFamily: fonts.bold,
+    color: colors.onSurface,
     textAlign: "center",
     marginBottom: 6,
   },
   rulerUnit: {
     fontSize: 16,
-    fontWeight: "500",
-    color: "gray",
+    fontFamily: fonts.medium,
+    color: colors.onSurfaceVariant,
   },
   rulerContainer: {
     height: 70,
     justifyContent: "center",
   },
   tick: {
-    backgroundColor: "#d1d1d6",
+    backgroundColor: colors.outline,
     borderRadius: 2,
   },
   tickMinor: {
@@ -327,11 +325,11 @@ const styles = StyleSheet.create({
   tickMajor: {
     width: 2,
     height: 32,
-    backgroundColor: "#9a9aa0",
+    backgroundColor: colors.disabled,
   },
   tickLabel: {
-    fontSize: 11,
-    color: "gray",
+    fontFamily: fonts.regular, fontSize: 11,
+    color: colors.onSurfaceVariant,
     marginTop: 4,
     position: "absolute",
     top: 34,
@@ -346,15 +344,15 @@ const styles = StyleSheet.create({
     bottom: 14,
     width: 3,
     marginLeft: -1.5,
-    backgroundColor: "#0071E3",
+    backgroundColor: colors.primary,
     borderRadius: 2,
   },
 
   // unit toggle
   unitToggle: {
     flexDirection: "row",
-    backgroundColor: "#f0f0f2",
-    borderRadius: 20,
+    backgroundColor: colors.surfaceVariant,
+    borderRadius: radius.lg,
     padding: 3,
   },
   unitToggleOption: {
@@ -363,18 +361,14 @@ const styles = StyleSheet.create({
     borderRadius: 17,
   },
   unitToggleOptionActive: {
-    backgroundColor: "#fff",
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
+    backgroundColor: colors.surface,
   },
   unitToggleText: {
     fontSize: 13,
-    fontWeight: "600",
-    color: "gray",
+    fontFamily: fonts.semibold,
+    color: colors.onSurfaceVariant,
   },
   unitToggleTextActive: {
-    color: "#000",
+    color: colors.onSurface,
   },
 })

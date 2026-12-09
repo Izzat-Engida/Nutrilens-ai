@@ -9,7 +9,14 @@ export type DetectedFood = {
   protein: number;
   carbs: number;
   fat: number;
-  confidence: number;
+  /** Classifier confidence 0–1, or null when the user picked the food. */
+  confidence: number | null;
+  /** Nutrition per 100 g used to recompute values when the portion changes. */
+  per100g: { calories: number; protein: number; carbs: number; fat: number };
+  /** True when nutrition came from the generic fallback, not a known food. */
+  isGenericEstimate: boolean;
+  /** Other foods the scan thought this might be. */
+  alternatives: string[];
 };
 
 export const mealTypes: { label: string; value: MealType }[] = [
@@ -18,3 +25,11 @@ export const mealTypes: { label: string; value: MealType }[] = [
   { label: "Dinner", value: "dinner" },
   { label: "Snack", value: "snack" },
 ];
+
+export const mealTypeForNow = (date: Date = new Date()): MealType => {
+  const hour = date.getHours();
+  if (hour >= 5 && hour < 11) return "breakfast";
+  if (hour >= 11 && hour < 16) return "lunch";
+  if (hour >= 16 && hour < 22) return "dinner";
+  return "snack";
+};

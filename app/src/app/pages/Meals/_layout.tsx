@@ -6,7 +6,7 @@ export default function MealsLayout() {
         <>
         <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="index" />
-            <Stack.Screen name="recommendation" />
+            <Stack.Screen name="log" />
 
         </Stack>
          <StatusBar style="dark" />

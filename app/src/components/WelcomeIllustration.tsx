@@ -1,5 +1,6 @@
 import { View, Text, StyleSheet } from "react-native"
 import { TrendingDown, Sparkles } from "lucide-react-native"
+import { fonts } from '@/theme'
 
 const WelcomeIllustration = () => {
   return (
@@ -19,7 +20,7 @@ const WelcomeIllustration = () => {
  
       <View style={[styles.card, styles.detectedCard]}>
         <View style={styles.bowlIcon}>
-          <Text style={{ fontSize: 18 }}>🥗</Text>
+          <Text style={{ fontFamily: fonts.regular, fontSize: 18 }}>🥗</Text>
         </View>
         <View>
           <Text style={styles.detectedLabel}>Detected</Text>
@@ -69,7 +70,7 @@ const styles = StyleSheet.create({
   },
   todayLabel: {
     fontSize: 12,
-    fontWeight: "600",
+    fontFamily: fonts.semibold,
     color: "#9CA3AF",
     letterSpacing: 0.5,
     marginBottom: 6,
@@ -81,11 +82,11 @@ const styles = StyleSheet.create({
   },
   kcalNumber: {
     fontSize: 26,
-    fontWeight: "800",
+    fontFamily: fonts.bold,
     color: "#111",
   },
   kcalUnit: {
-    fontSize: 14,
+    fontFamily: fonts.regular, fontSize: 14,
     color: "#9CA3AF",
     marginLeft: 2,
     marginBottom: 3,
@@ -121,13 +122,13 @@ const styles = StyleSheet.create({
   },
   detectedLabel: {
     fontSize: 14,
-    fontWeight: "700",
+    fontFamily: fonts.bold,
     color: "#111",
   },
   matchLabel: {
     fontSize: 12,
     color: "#0071E3",
-    fontWeight: "500",
+    fontFamily: fonts.medium,
   },
   weightCard: {
     bottom: 60,
@@ -140,11 +141,11 @@ const styles = StyleSheet.create({
   },
   weightNumber: {
     fontSize: 15,
-    fontWeight: "700",
+    fontFamily: fonts.bold,
     color: "#111",
   },
   weightLabel: {
-    fontSize: 12,
+    fontFamily: fonts.regular, fontSize: 12,
     color: "#9CA3AF",
   },
   fab: {

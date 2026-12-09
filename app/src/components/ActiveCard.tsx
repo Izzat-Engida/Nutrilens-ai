@@ -4,6 +4,7 @@ import {LucideIcon,Sofa,Footprints,Flame,Bike} from "lucide-react-native"
 import { SafeAreaView } from "react-native-safe-area-context";
 import {setOnboardingData} from "@/store/onboarding/onboardingSlice";
 import { useDispatch } from 'react-redux';
+import { colors, elevation, radius, fonts } from '@/theme'
 
 interface ChoiceCardProps{
   Icon:LucideIcon,
@@ -18,21 +19,17 @@ const ChoiceCard=({Icon,title,description,selected,onPress}:ChoiceCardProps)=>{
     return(
         <TouchableOpacity onPress={onPress}
         style={[styles.card,
-        {borderColor:selected?"#0071E3":"#f5f5f7",
-        shadowColor:selected?"#0071E3":"transparent",
-        shadowOpacity:selected?0.15:0,
-        shadowRadius:selected?10:0,
-        shadowOffset:{width:0,height:4},
+        {borderColor:selected?colors.primary:colors.surfaceVariant,
         }]}>
-            <View style={[styles.iconContainer,{backgroundColor:selected?"#0071E3":"#f5f5f7"}]}>
-                <Icon size={26} color={selected?"#fff":"gray"} />
+            <View style={[styles.iconContainer,{backgroundColor:selected?colors.primary:colors.surfaceVariant}]}>
+                <Icon size={26} color={selected?colors.onPrimary:colors.onSurfaceVariant} />
             </View>
             <View style={styles.textContainer}>
                 <Text style={styles.cardTitle}>{title}</Text>
                 <Text style={styles.cardDescription}>{description}</Text>
             </View>
         
-            <View style={[styles.radioOuter, { borderColor: selected ? "#0071E3" : "#d1d1d6" }]}>
+            <View style={[styles.radioOuter, { borderColor: selected ? colors.primary : colors.outline }]}>
         {selected && <View style={styles.radioInner} />}
       </View>
 
@@ -98,7 +95,7 @@ const [selected,setSelected]=useState<number|null>(null);
 export default ActiveCard
 const styles=StyleSheet.create({
     container:{
-        backgroundColor:"#fff",
+        backgroundColor:colors.surface,
         paddingHorizontal:20,
         paddingTop:20,
 
@@ -108,29 +105,29 @@ const styles=StyleSheet.create({
     },
       heading: {
     fontSize: 28,
-    fontWeight: "800",
-    color: "#000",
+    fontFamily: fonts.bold,
+    color: colors.onSurface,
     marginBottom: 8,
   },
   subheading: {
     fontSize: 15,
-    fontWeight: "400",
-    color: "gray",
+    fontFamily: fonts.regular,
+    color: colors.onSurfaceVariant,
     lineHeight: 20,
   },
 
     card:{
         flexDirection:"row",
         marginBottom:12,
-        borderColor:"gray",
+        borderColor:colors.outline,
         borderWidth:1.5,
-        borderRadius:20,
+        borderRadius: radius.lg,
         width:"100%",
         alignItems:"center",
             paddingVertical: 12,
     paddingHorizontal: 10,
-    backgroundColor: "#fff",
-    elevation: 2,
+    backgroundColor: colors.surface,
+    ...elevation.level1,
 
     },
     iconContainer:{
@@ -146,14 +143,14 @@ const styles=StyleSheet.create({
   },
   cardTitle: {
     fontSize: 16,
-    fontWeight: "700",
-    color: "#000",
+    fontFamily: fonts.bold,
+    color: colors.onSurface,
     marginBottom: 2,
   },
   cardDescription: {
     fontSize: 13,
-    fontWeight: "400",
-    color: "gray",
+    fontFamily: fonts.regular,
+    color: colors.onSurfaceVariant,
   },
   radioOuter: {
     width: 22,
@@ -168,7 +165,7 @@ const styles=StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: "#0071E3",
+    backgroundColor: colors.primary,
   },
 
 })

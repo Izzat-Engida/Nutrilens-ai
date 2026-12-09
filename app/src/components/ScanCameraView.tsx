@@ -12,8 +12,9 @@ import {
   View,
 } from "react-native";
 import { BarcodeScanningResult, CameraView, useCameraPermissions } from "expo-camera";
-import { Camera, RefreshCcw, ScanLine, X, Zap, ZapOff } from "lucide-react-native";
+import { Camera, ScanLine, X, Zap, ZapOff } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { colors, radius, fonts } from '@/theme'
 
 const SCREEN_HEIGHT = Dimensions.get("window").height;
 const SHEET_SNAP_HALF = 0.5;
@@ -80,24 +81,26 @@ const ScanCameraView = ({
         sheetHeightAnim.setValue(clamped);
       },
       onPanResponderRelease: (_, gesture) => {
+        // Dragging down never discards the scan; it collapses the sheet so the
+        // photo is visible. Discarding is an explicit, confirmed action.
         const draggedDownEnough =
           gesture.dy > SCREEN_HEIGHT * DISMISS_DRAG_FRACTION || gesture.vy > DISMISS_VELOCITY;
 
         if (draggedDownEnough) {
-          Animated.timing(sheetHeightAnim, {
-            toValue: 0,
-            duration: 200,
+          currentSnapRef.current = SHEET_MIN_FRACTION;
+          Animated.spring(sheetHeightAnim, {
+            toValue: SCREEN_HEIGHT * SHEET_MIN_FRACTION,
             useNativeDriver: false,
-          }).start(() => {
-            setBarcodeLocked(false);
-            onResetPreview();
-          });
+            bounciness: 0,
+          }).start();
           return;
         }
 
         const endHeight = dragStartHeightRef.current - gesture.dy;
         const midpoint = SCREEN_HEIGHT * ((SHEET_SNAP_HALF + SHEET_SNAP_FULL) / 2);
-        const targetSnap = endHeight > midpoint ? SHEET_SNAP_FULL : SHEET_SNAP_HALF;
+        const lowMidpoint = SCREEN_HEIGHT * ((SHEET_MIN_FRACTION + SHEET_SNAP_HALF) / 2);
+        const targetSnap =
+          endHeight > midpoint ? SHEET_SNAP_FULL : endHeight < lowMidpoint ? SHEET_MIN_FRACTION : SHEET_SNAP_HALF;
 
         currentSnapRef.current = targetSnap;
         Animated.spring(sheetHeightAnim, {
@@ -164,7 +167,7 @@ const ScanCameraView = ({
   if (!permission) {
     return (
       <View style={styles.permissionState}>
-        <ActivityIndicator color="#0071E3" />
+        <ActivityIndicator color={colors.primary} />
       </View>
     );
   }
@@ -206,20 +209,22 @@ const ScanCameraView = ({
 
         <View style={[styles.topOverlay, { top: insets.top + 12 }]}>
           <View style={styles.titlePill}>
-            <ScanLine size={16} color="#FFFFFF" />
+            <ScanLine size={16} color={colors.onPrimary} />
             <Text style={styles.titlePillText}>Scan meal</Text>
           </View>
 
+{hasSheet && !isAnalyzing && (
           <TouchableOpacity
-            accessibilityLabel="Reset scan"
+            accessibilityLabel="Discard scan"
             onPress={() => {
               setBarcodeLocked(false);
               onResetPreview();
             }}
             style={styles.glassButton}
           >
-            <X size={20} color="#FFFFFF" />
+            <X size={20} color={colors.onPrimary} />
           </TouchableOpacity>
+          )}
         </View>
 
         <View style={styles.scanFrame}>
@@ -277,18 +282,9 @@ const ScanCameraView = ({
         )}
 
       {!hasSheet && (
-      <View style={[styles.captureDock, { bottom: Math.max(118, insets.bottom + 98) }]}>
-        <TouchableOpacity
-          accessibilityLabel="Retake scan"
-          disabled={isCapturing || isAnalyzing}
-          onPress={() => {
-            setBarcodeLocked(false);
-            onResetPreview();
-          }}
-          style={styles.secondaryControl}
-        >
-          <RefreshCcw size={22} color="#FFFFFF" />
-        </TouchableOpacity>
+      <View style={[styles.captureDock, { bottom: 32 }]}>
+        {/* Keeps the shutter centred between equal-width sides. */}
+        <View style={styles.dockSpacer} />
 
         <TouchableOpacity
           accessibilityLabel="Capture meal photo"
@@ -298,9 +294,9 @@ const ScanCameraView = ({
         >
           <View style={styles.shutterInner}>
             {isCapturing ? (
-              <ActivityIndicator color="#111827" />
+              <ActivityIndicator color={colors.onSurface} />
             ) : (
-              <Camera size={30} color="#111827" />
+              <Camera size={30} color={colors.onSurface} />
             )}
           </View>
         </TouchableOpacity>
@@ -312,9 +308,9 @@ const ScanCameraView = ({
           style={styles.secondaryControl}
         >
           {flashEnabled ? (
-            <Zap size={22} color="#FFFFFF" />
+            <Zap size={22} color={colors.onPrimary} />
           ) : (
-            <ZapOff size={22} color="#FFFFFF" />
+            <ZapOff size={22} color={colors.onPrimary} />
           )}
         </TouchableOpacity>
       </View>
@@ -329,30 +325,31 @@ export default ScanCameraView;
 const styles = StyleSheet.create({
   cameraScreen: {
     flex: 1,
-    backgroundColor: "#000000",
+    backgroundColor: colors.camera,
   },
   permissionState: {
     alignItems: "center",
+    backgroundColor: colors.background,
     flex: 1,
     justifyContent: "center",
     paddingHorizontal: 28,
   },
   permissionTitle: {
-    color: "#111827",
+    color: colors.onSurface,
     fontSize: 24,
-    fontWeight: "900",
+    fontFamily: fonts.bold,
     textAlign: "center",
   },
   permissionCopy: {
-    color: "#6B7280",
-    fontSize: 15,
+    color: colors.onSurfaceVariant,
+    fontFamily: fonts.regular, fontSize: 15,
     lineHeight: 22,
     marginTop: 8,
     textAlign: "center",
   },
   permissionButton: {
     alignItems: "center",
-    backgroundColor: "#0071E3",
+    backgroundColor: colors.primary,
     borderRadius: 8,
     height: 52,
     justifyContent: "center",
@@ -360,9 +357,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
   },
   permissionButtonText: {
-    color: "#FFFFFF",
+    color: colors.onPrimary,
     fontSize: 15,
-    fontWeight: "800",
+    fontFamily: fonts.bold,
   },
   previewShell: {
     flex: 1,
@@ -383,8 +380,8 @@ const styles = StyleSheet.create({
   },
   titlePill: {
     alignItems: "center",
-    backgroundColor: "rgba(17,24,39,0.42)",
-    borderColor: "rgba(255,255,255,0.22)",
+    backgroundColor: colors.scrim,
+    borderColor: colors.scrimBorder,
     borderRadius: 22,
     borderWidth: 1,
     flexDirection: "row",
@@ -393,14 +390,14 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   titlePillText: {
-    color: "#FFFFFF",
+    color: colors.onPrimary,
     fontSize: 14,
-    fontWeight: "800",
+    fontFamily: fonts.bold,
   },
   glassButton: {
     alignItems: "center",
-    backgroundColor: "rgba(17,24,39,0.42)",
-    borderColor: "rgba(255,255,255,0.22)",
+    backgroundColor: colors.scrim,
+    borderColor: colors.scrimBorder,
     borderRadius: 22,
     borderWidth: 1,
     height: 44,
@@ -418,7 +415,7 @@ const styles = StyleSheet.create({
     top: "21%",
   },
   corner: {
-    borderColor: "#FFFFFF",
+    borderColor: colors.onPrimary,
     height: 48,
     position: "absolute",
     width: 48,
@@ -458,26 +455,26 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   guideTitle: {
-    color: "#FFFFFF",
+    color: colors.onPrimary,
     fontSize: 20,
-    fontWeight: "900",
+    fontFamily: fonts.bold,
     textAlign: "center",
   },
   guideText: {
     color: "rgba(255,255,255,0.74)",
     fontSize: 14,
-    fontWeight: "600",
+    fontFamily: fonts.semibold,
     marginTop: 5,
     textAlign: "center",
   },
   analysisSheet: {
-    backgroundColor: "#F5F5F7",
+    backgroundColor: colors.surfaceVariant,
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
     bottom: 0,
     left: 0,
     overflow: "hidden",
-    paddingBottom: 104,
+    paddingBottom: 16,
     paddingHorizontal: 20,
     position: "absolute",
     right: 0,
@@ -492,20 +489,20 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   sheetHandle: {
-    backgroundColor: "#D1D5DB",
+    backgroundColor: colors.outline,
     borderRadius: 2,
     height: 4,
     width: 42,
   },
   analysisTitle: {
-    color: "#111827",
+    color: colors.onSurface,
     fontSize: 22,
-    fontWeight: "900",
+    fontFamily: fonts.bold,
   },
   analysisCopy: {
-    color: "#6B7280",
+    color: colors.onSurfaceVariant,
     fontSize: 14,
-    fontWeight: "600",
+    fontFamily: fonts.semibold,
     marginTop: 5,
   },
   skeletonStack: {
@@ -513,21 +510,21 @@ const styles = StyleSheet.create({
     marginTop: 18,
   },
   skeletonHero: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.surface,
     borderRadius: 8,
     height: 72,
   },
   skeletonRow: {
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.surface,
     borderRadius: 8,
     flexDirection: "row",
     gap: 12,
     padding: 14,
   },
   skeletonCircle: {
-    backgroundColor: "#E5E7EB",
-    borderRadius: 24,
+    backgroundColor: colors.outlineVariant,
+    borderRadius: radius.lg,
     height: 48,
     width: 48,
   },
@@ -536,13 +533,13 @@ const styles = StyleSheet.create({
     gap: 9,
   },
   skeletonLineWide: {
-    backgroundColor: "#E5E7EB",
+    backgroundColor: colors.outlineVariant,
     borderRadius: 5,
     height: 10,
     width: "82%",
   },
   skeletonLineNarrow: {
-    backgroundColor: "#E5E7EB",
+    backgroundColor: colors.outlineVariant,
     borderRadius: 5,
     height: 10,
     width: "46%",
@@ -552,7 +549,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   skeletonTile: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.surface,
     borderRadius: 8,
     flex: 1,
     height: 56,
@@ -566,10 +563,14 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 34,
   },
+  dockSpacer: {
+    height: 60,
+    width: 60,
+  },
   secondaryControl: {
     alignItems: "center",
-    backgroundColor: "rgba(17,24,39,0.42)",
-    borderColor: "rgba(255,255,255,0.22)",
+    backgroundColor: colors.scrim,
+    borderColor: colors.scrimBorder,
     borderRadius: 30,
     borderWidth: 1,
     height: 60,
@@ -586,8 +587,8 @@ const styles = StyleSheet.create({
   },
   shutterInner: {
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderColor: "#FFFFFF",
+    backgroundColor: colors.surface,
+    borderColor: colors.onPrimary,
     borderRadius: 34,
     borderWidth: 3,
     height: 68,

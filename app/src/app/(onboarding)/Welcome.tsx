@@ -1,12 +1,13 @@
 import { View, Text,StyleSheet,Dimensions,TouchableOpacity } from 'react-native'
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useState, useRef, type ReactNode } from 'react'
-import Carousel, { ICarouselInstance } from "react-native-reanimated-carousel"
+import { Carousel, type CarouselRef } from "react-native-reanimated-carousel"
 import { useRouter } from "expo-router"
 import { Sparkles, ArrowRight } from "lucide-react-native"
 import WelcomeIllustration from '@/components/WelcomeIllustration'
 import ScanIllustration from '@/components/ScanIllustration'
 import InsightsIllustration from '@/components/InsightIllustration'
+import { colors, radius, fonts } from '@/theme'
 
 const { width } = Dimensions.get('window')
 interface Slide{
@@ -22,27 +23,27 @@ const slides:Slide[]=[
         component:<WelcomeIllustration/>,
         id:'1',
         title:'WELCOME',
-        smallText:'Track health, beautifully',
-        description:'Photograph any meal. NutriLens identifies foods, estimates calories, and learns your habits'
+        smallText:'Log meals with a photo',
+        description:'Snap your plate and NutriLens estimates the calories and macros. Change anything that looks off.'
     },
     {
         component:<ScanIllustration/>,
         id:'2',
         title:'SMART SCAN',
-        smallText:'Scan food instantly',
-        description:'Point your camera at a plate. Our AI vision model detects ingredients and portions in seconds.'
+        smallText:'Made for Ethiopian plates too',
+        description:'Injera, shiro, tibs and more. If the scan isn\'t sure, pick the dish and set your portion.'
     },{
         component:<InsightsIllustration/>,
         id:'3',
         title:'INSIGHTS',
-        smallText:'Reach goals faster.',
-        description:'Personalized coaching, weight trends, and weekly progress reports — all in one place.'
+        smallText:'See what\'s left today',
+        description:'Your calorie budget, macros and weight trend, plus tips based on what you\'ve logged.'
     }
 ]
 const Welcome = () => {
     const router=useRouter()
     const [activeIndex,setActiveIndex]=useState(0)
-    const carouselRef=useRef<ICarouselInstance>(null)
+    const carouselRef=useRef<CarouselRef>(null)
 
     const handleNext=()=>{
         if(activeIndex<slides.length-1){
@@ -60,31 +61,25 @@ const Welcome = () => {
        <View style={styles.header}>
         <View style={styles.brandRow}>
           <View style={styles.logoCircle}>
-            <Sparkles size={16} color="#fff" />
+            <Sparkles size={16} color={colors.onPrimary} />
           </View>
-          <Text style={styles.brandText}>NutriLens AI</Text>
+          <Text style={styles.brandText}>NutriLens</Text>
         </View>
-        <TouchableOpacity onPress={handleSkip}>
+        <TouchableOpacity accessibilityRole="button" hitSlop={14} onPress={handleSkip}>
           <Text style={styles.skipText}>Skip</Text>
         </TouchableOpacity>
       </View>
       <Carousel
       ref={carouselRef}
-      width={width}
-      height={600}
+      style={{ width, height: 600 }}
       data={slides}
       loop={false}
       onSnapToItem={(index) => setActiveIndex(index)}
-      mode="parallax"
-      modeConfig={{
-          parallaxScrollingScale:0.9,
-          parallaxScrollingOffset: 50,
-      }}
+      layout={{ type: "parallax", scale: 0.9, offset: 50 }}
       renderItem={({item})=>(
         <View style={styles.slide}>
             {item.component}
             <View style={styles.textBlock}>
-              <Text style={styles.slideTitle}>{item.title}</Text>
               <Text style={styles.slideSmallText}>{item.smallText}</Text>
               <Text style={styles.slideDescription}>{item.description}</Text>
             </View>
@@ -98,7 +93,7 @@ const Welcome = () => {
             style={[
               styles.dot,
               {
-                backgroundColor:index===activeIndex? '#0071E3':"#D1D5DB",
+                backgroundColor:index===activeIndex? colors.primary:colors.outline,
                 width:index===activeIndex? 20:8
               }
               
@@ -111,7 +106,7 @@ const Welcome = () => {
           <Text style={styles.buttonText}>
             {activeIndex === slides.length - 1 ? 'Get Started' : 'Continue'}
           </Text>
-          <ArrowRight size={20} color="#fff" />
+          <ArrowRight size={20} color={colors.onPrimary} />
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -122,7 +117,7 @@ export default Welcome
 const styles=StyleSheet.create({
 container:{
     flex:1,
-    backgroundColor:'#fff',
+    backgroundColor:colors.surface,
     paddingTop:16,
 },
  header: {
@@ -140,20 +135,20 @@ container:{
   logoCircle: {
     width: 28,
     height: 28,
-    borderRadius: 14,
-    backgroundColor: "#0071E3",
+    borderRadius: radius.md,
+    backgroundColor: colors.primary,
     justifyContent: "center",
     alignItems: "center",
   },
   brandText: {
     fontSize: 16,
-    fontWeight: "700",
-    color: "#111",
+    fontFamily: fonts.bold,
+    color: colors.onSurface,
   },
   skipText: {
     fontSize: 16,
-    color: "#9CA3AF",
-    fontWeight: "500",
+    color: colors.onSurfaceVariant,
+    fontFamily: fonts.medium,
   },
    slide: {
     flex: 1,
@@ -164,23 +159,16 @@ container:{
     marginTop: 50,
     alignItems: "center",
   },
-  slideTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#0071E3",
-    letterSpacing: 1,
-    marginBottom: 10,
-  },
   slideSmallText: {
-    fontSize: 30,
-    fontWeight: "800",
-    color: "#111",
+    fontSize: 28,
+    fontFamily: fonts.bold,
+    color: colors.onSurface,
     textAlign: "center",
     marginBottom: 12,
   },
    slideDescription: {
-    fontSize: 16,
-    color: "#6B7280",
+    fontFamily: fonts.regular, fontSize: 16,
+    color: colors.onSurfaceVariant,
     textAlign: "center",
     lineHeight: 22,
     paddingHorizontal: 10,
@@ -203,7 +191,7 @@ container:{
   },
   button: {
     flexDirection: "row",
-    backgroundColor: "#0071E3",
+    backgroundColor: colors.primary,
     paddingVertical: 18,
     borderRadius: 30,
     alignItems: "center",
@@ -211,8 +199,8 @@ container:{
     gap: 8,
   },
    buttonText: {
-    color: "#fff",
+    color: colors.onPrimary,
     fontSize: 16,
-    fontWeight: "700",
+    fontFamily: fonts.bold,
   },
 })

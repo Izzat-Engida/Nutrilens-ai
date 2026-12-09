@@ -1,6 +1,7 @@
 import { View, Text, StyleSheet } from "react-native"
 import Svg, { Path, Defs, LinearGradient, Stop } from "react-native-svg"
 import { Trophy, Check } from "lucide-react-native"
+import { fonts } from '@/theme'
 
 const chartWidth = 260
 const chartHeight = 90
@@ -71,14 +72,14 @@ const styles = StyleSheet.create({
   },
   cardLabel: {
     fontSize: 12,
-    fontWeight: "600",
+    fontFamily: fonts.semibold,
     color: "#9CA3AF",
     letterSpacing: 0.5,
     marginBottom: 6,
   },
   cardValue: {
     fontSize: 26,
-    fontWeight: "800",
+    fontFamily: fonts.bold,
     color: "#111",
   },
   pillRow: {
@@ -102,7 +103,7 @@ const styles = StyleSheet.create({
   },
   pillText: {
     fontSize: 14,
-    fontWeight: "600",
+    fontFamily: fonts.semibold,
     color: "#111",
   },
 })

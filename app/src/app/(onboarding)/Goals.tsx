@@ -1,7 +1,7 @@
 import { View, Text, StyleSheet, Dimensions, TouchableOpacity, ScrollView } from 'react-native'
 import { SafeAreaView } from "react-native-safe-area-context";
 import { type ReactNode, useState, useRef } from 'react'
-import Carousel, { ICarouselInstance } from "react-native-reanimated-carousel"
+import { Carousel, type CarouselRef } from "react-native-reanimated-carousel"
 import { ArrowRight, ChevronLeft } from "lucide-react-native"
 import GoalCard from '@/components/GoalCard'
 import AboutYou from '@/components/AboutYou'
@@ -13,6 +13,7 @@ import { RootState } from '@/store';
 import { useCreateProfileMutation } from '@/store/onboarding/profileApi';
 import { clearOnboarding } from '@/store/onboarding/onboardingSlice';
 import type { OnboardingState } from '@/store/onboarding/onboardingSlice';
+import { colors, fonts } from '@/theme'
 
 const requiredOnboardingFields = [
   ['goal', 'a goal'],
@@ -24,6 +25,14 @@ const requiredOnboardingFields = [
   ['target_weight_kg', 'your target weight'],
   ['pace', 'a pace'],
 ] as const;
+
+// Answers each step must have before moving on (indexes match `slides`).
+const stepFields: (typeof requiredOnboardingFields[number])[][] = [
+  requiredOnboardingFields.filter(([field]) => field === 'goal'),
+  requiredOnboardingFields.filter(([field]) => ['gender', 'age', 'height_cm', 'weight_kg'].includes(field)),
+  requiredOnboardingFields.filter(([field]) => field === 'activity_level'),
+  requiredOnboardingFields.filter(([field]) => ['target_weight_kg', 'pace'].includes(field)),
+];
 
 type CompleteOnboardingState = {
   [Key in keyof OnboardingState]: NonNullable<OnboardingState[Key]>
@@ -73,7 +82,7 @@ const Goals = () => {
   const router=useRouter()
   const dispatch = useDispatch()
   const [activeIndex,setActiveIndex]=useState(0)
-  const carouselRef=useRef<ICarouselInstance>(null)
+  const carouselRef=useRef<CarouselRef>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   
   const onboarding = useSelector( 
@@ -81,6 +90,14 @@ const Goals = () => {
   )
   const [createProfile,{isLoading}]=useCreateProfileMutation()
   const handleNext=async()=>{
+    const missingHere = stepFields[activeIndex]?.find(([field]) => {
+      const value = onboarding[field];
+      return value === null || value === undefined || value === '';
+    });
+    if (missingHere) {
+      setErrorMessage(`Choose ${missingHere[1]} to continue.`)
+      return
+    }
     if(activeIndex<slides.length-1){
         setErrorMessage(null)
         carouselRef.current?.next()
@@ -116,6 +133,7 @@ const Goals = () => {
     }
   }
   const handlePrev=()=>{
+    setErrorMessage(null)
     if(activeIndex>0 && activeIndex<slides.length){
         carouselRef.current?.prev()
     }
@@ -125,11 +143,13 @@ const Goals = () => {
       <View style={styles.topBar}>
         <TouchableOpacity
           style={[styles.backButton, activeIndex === 0 && styles.backButtonHidden]}
+          accessibilityLabel="Previous step"
+          accessibilityRole="button"
           onPress={handlePrev}
           disabled={activeIndex === 0}
           activeOpacity={0.75}
         >
-          <ChevronLeft size={24} color="gray" />
+          <ChevronLeft size={24} color={colors.onSurfaceVariant} />
         </TouchableOpacity>
 
         <View style={styles.lineContainer}>
@@ -139,7 +159,7 @@ const Goals = () => {
               style={[
                 styles.line,
                 {
-                  backgroundColor:index===activeIndex? '#0071E3':"#D1D5DB",
+                  backgroundColor:index===activeIndex? colors.primary:colors.outline,
                   flex:index===activeIndex? 1.45:1,
                 }
               ]}
@@ -152,19 +172,13 @@ const Goals = () => {
 
     <Carousel
       ref={carouselRef}
-      width={width}
-      height={carouselHeight}
+      style={{ width, height: carouselHeight }}
       data={slides}
       loop={false}
       onSnapToItem={(index) => setActiveIndex(index)}
-      onConfigurePanGesture={(gesture) => {
-        gesture.activeOffsetX([-10, 10]).failOffsetY([-12, 12])
-      }}
-      mode="parallax"
-      modeConfig={{
-          parallaxScrollingScale:0.9,
-          parallaxScrollingOffset: 50,
-      }}
+      // Steps advance only through Continue, so each one is answered.
+      scrollEnabled={false}
+      layout={{ type: "parallax", scale: 0.9, offset: 50 }}
       renderItem={({item})=>(
         <ScrollView
           style={[styles.slide, { height: carouselHeight }]}
@@ -173,7 +187,6 @@ const Goals = () => {
           nestedScrollEnabled
         >
           <View style={styles.header}>
-            <Text style={styles.eyebrow}> STEP {activeIndex + 1}/{slides.length}</Text>
             <Text style={styles.heading}>{item.title}</Text>
             <Text style={styles.subheading}>{item.description}</Text>
           </View>
@@ -189,7 +202,7 @@ const Goals = () => {
             <Text style={styles.buttonText}>
               {activeIndex === slides.length - 1 ? 'Get Started' : 'Continue'}
                 </Text>
-              <ArrowRight size={20} color="#fff" />
+              <ArrowRight size={20} color={colors.onPrimary} />
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -201,7 +214,7 @@ export default Goals
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     paddingTop: 16,
   },
   topBar: {
@@ -211,10 +224,10 @@ const styles = StyleSheet.create({
     marginBottom: 22,
   },
   backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: "#0071e31d",
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.primaryContainer,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -222,10 +235,10 @@ const styles = StyleSheet.create({
     opacity: 0,
   },
   stepText: {
-    width: 38,
+    width: 48,
     fontSize: 13,
-    fontWeight: "700",
-    color: "#9CA3AF",
+    fontFamily: fonts.bold,
+    color: colors.onSurfaceVariant,
     textAlign: "right",
   },
   lineContainer:{
@@ -253,23 +266,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     marginBottom: 4,
   },
-  eyebrow: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#0071E3",
-    letterSpacing: 1,
-    marginBottom: 10,
-  },
   heading: {
     fontSize: 28,
-    fontWeight: "800",
-    color: "#111",
+    fontFamily: fonts.bold,
+    color: colors.onSurface,
     marginBottom: 8,
   },
   subheading: {
     fontSize: 16,
-    fontWeight: "400",
-    color: "#6B7280",
+    fontFamily: fonts.regular,
+    color: colors.onSurfaceVariant,
     lineHeight: 22,
   },
   buttonWrapper: {
@@ -278,14 +284,14 @@ const styles = StyleSheet.create({
     paddingBottom: 30,
   },
   errorText: {
-    color: '#B42318',
-    fontSize: 14,
+    color: colors.error,
+    fontFamily: fonts.regular, fontSize: 14,
     textAlign: 'center',
     marginBottom: 10,
   },
   button: {
     flexDirection: "row",
-    backgroundColor: "#0071E3",
+    backgroundColor: colors.primary,
     paddingVertical: 18,
     borderRadius: 30,
     alignItems: "center",
@@ -293,8 +299,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
    buttonText: {
-    color: "#fff",
+    color: colors.onPrimary,
     fontSize: 16,
-    fontWeight: "700",
+    fontFamily: fonts.bold,
   },
 })

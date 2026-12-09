@@ -1,4 +1,5 @@
 import { View, Text, StyleSheet } from "react-native"
+import { fonts } from '@/theme'
 
 const ScanIllustration = () => {
   return (
@@ -71,11 +72,11 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   emoji: {
-    fontSize: 16,
+    fontFamily: fonts.regular, fontSize: 16,
   },
   pillText: {
     fontSize: 14,
-    fontWeight: "600",
+    fontFamily: fonts.semibold,
     color: "#111",
   },
   chickenPill: {

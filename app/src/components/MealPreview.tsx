@@ -1,6 +1,7 @@
 import React from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { Sparkles } from "lucide-react-native";
+import { colors, elevation, radius, fonts } from '@/theme'
 
 type MealPreviewProps = {
   scanCount: number;
@@ -35,7 +36,7 @@ const MealPreview = ({ scanCount, compact = false, imageUri }: MealPreviewProps)
         )}
 
         <View style={styles.previewPill}>
-          <Sparkles size={14} color="#FFFFFF" />
+          <Sparkles size={14} color={colors.onPrimary} />
           <Text style={styles.previewPillText}>
             {imageUri
               ? "Meal photo ready"
@@ -53,21 +54,17 @@ export default MealPreview;
 
 const styles = StyleSheet.create({
   previewShell: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.surface,
     borderRadius: 8,
-    elevation: 3,
+    ...elevation.level2,
     padding: 10,
-    shadowColor: "#111827",
-    shadowOffset: { height: 6, width: 0 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
   },
   previewShellCompact: {
     marginBottom: 22,
   },
   previewCamera: {
     aspectRatio: 0.78,
-    backgroundColor: "#111827",
+    backgroundColor: colors.inverseSurface,
     borderRadius: 8,
     overflow: "hidden",
   },
@@ -83,16 +80,12 @@ const styles = StyleSheet.create({
   },
   plate: {
     alignItems: "center",
-    backgroundColor: "#FAFAFA",
-    borderColor: "#E5E7EB",
+    backgroundColor: colors.surfaceVariant,
+    borderColor: colors.outlineVariant,
     borderRadius: 125,
     borderWidth: 10,
     height: 250,
     justifyContent: "center",
-    shadowColor: "#111827",
-    shadowOffset: { height: 12, width: 0 },
-    shadowOpacity: 0.14,
-    shadowRadius: 20,
     width: 250,
   },
   ricePatch: {
@@ -125,7 +118,7 @@ const styles = StyleSheet.create({
   },
   cup: {
     backgroundColor: "#CDEBFF",
-    borderColor: "#FFFFFF",
+    borderColor: colors.onPrimary,
     borderRadius: 36,
     borderWidth: 8,
     height: 72,
@@ -145,7 +138,7 @@ const styles = StyleSheet.create({
     top: 74,
   },
   corner: {
-    borderColor: "#FFFFFF",
+    borderColor: colors.onPrimary,
     height: 42,
     position: "absolute",
     width: 42,
@@ -177,7 +170,7 @@ const styles = StyleSheet.create({
   previewPill: {
     alignItems: "center",
     backgroundColor: "rgba(17,24,39,0.76)",
-    borderRadius: 18,
+    borderRadius: radius.lg,
     flexDirection: "row",
     gap: 6,
     left: 18,
@@ -187,8 +180,8 @@ const styles = StyleSheet.create({
     top: 18,
   },
   previewPillText: {
-    color: "#FFFFFF",
+    color: colors.onPrimary,
     fontSize: 12,
-    fontWeight: "700",
+    fontFamily: fonts.bold,
   },
 });

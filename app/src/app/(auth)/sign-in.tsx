@@ -8,6 +8,8 @@ import { useDispatch } from 'react-redux';
 import { setCredentials } from '@/store/auth/authSlice';
 import { clearOnboarding } from '@/store/onboarding/onboardingSlice';
 import { useLazyGetProfileQuery } from '@/store/onboarding/profileApi';
+import { describeApiError, errorStatus } from '@/store/utils/errors';
+import { colors, elevation, fonts } from '@/theme'
 const SignIN = () => {
   const router=useRouter()
   const [email,setEmail]=useState("")
@@ -27,7 +29,6 @@ const SignIN = () => {
         password
       }).unwrap();
       
-      console.log("login succefull: ", res)
       dispatch(
         setCredentials({
           accessToken:res.tokens.access,
@@ -48,12 +49,16 @@ const SignIN = () => {
           dispatch(clearOnboarding());
           router.replace('/(onboarding)/Goals')
         } else {
-          setErrorMessage('We could not check your profile. Please try again.')
+          setErrorMessage(describeApiError(profileError, "You're signed in, but we couldn't load your profile. Try again."))
         }
       }
     }catch(error){
-      console.log('Login failed: ',error)
-      setErrorMessage('Your email or password is incorrect.')
+      const status = errorStatus(error)
+      setErrorMessage(
+        status === 400 || status === 401
+          ? "That email and password don't match. Check them, or reset your password."
+          : describeApiError(error, "Couldn't sign you in. Try again.")
+      )
     }
 
   }
@@ -72,71 +77,61 @@ contentContainerStyle={{ flexGrow: 1 }}
       
        <View style={styles.brandRow}>
           <View style={styles.logoCircle}>
-            <Sparkles size={20} color="#fff" />
+            <Sparkles size={20} color={colors.onPrimary} />
           </View>
-          <Text style={styles.brandText}>NutriLens AI</Text>
+          <Text style={styles.brandText}>NutriLens</Text>
         </View>
         <View >
-        <Text style={{fontSize:40,fontWeight:"bold"}}>Welcome back</Text>
-        <Text style={{fontSize:18,color:"gray"}}>Sign in to continue your health journey</Text>
+        <Text style={{ fontSize: 32, lineHeight: 40, fontFamily: fonts.bold, color: colors.onSurface }}>Welcome back</Text>
+        <Text style={{fontFamily: fonts.regular, fontSize:18,color:colors.onSurfaceVariant}}>Sign in to continue your health journey</Text>
          <View style={{ marginTop: 30 }}>
           <Text style={styles.label}>Email</Text>
           <View style={styles.inputWrapper}>
-            <Mail size={18} color="gray" style={styles.icon} />
+            <Mail size={18} color={colors.onSurfaceVariant} style={styles.icon} />
           <TextInput
-            placeholder="test@example.com"
+            placeholder="you@example.com"
             onChangeText={setEmail}
             value={email}
-            placeholderTextColor="gray"
+            placeholderTextColor={colors.placeholder}
             keyboardType='email-address'
+            autoCapitalize='none'
+            autoComplete='email'
             style={styles.input}
           />
           </View>
 
-           <Text style={[styles.label, { marginTop: 20 }]}>PASSWORD</Text>
+           <Text style={[styles.label, { marginTop: 20 }]}>Password</Text>
            <View style={styles.inputWrapper}>
 
-          <Lock size={18} color="gray" style={styles.icon} />
+          <Lock size={18} color={colors.onSurfaceVariant} style={styles.icon} />
           <TextInput
             placeholder="*******"
             onChangeText={setPassword}
             value={password}
-            placeholderTextColor="gray"
+            placeholderTextColor={colors.placeholder}
              secureTextEntry={!showPassword}
               style={styles.input}
           />
-           <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+           <TouchableOpacity accessibilityLabel={showPassword ? 'Hide password' : 'Show password'} accessibilityRole="button" hitSlop={15} onPress={() => setShowPassword(!showPassword)}>
               {showPassword ? (
-                <EyeOff size={18} color="gray" />
+                <EyeOff size={18} color={colors.onSurfaceVariant} />
               ) : (
-                <Eye size={18} color="gray" />
+                <Eye size={18} color={colors.onSurfaceVariant} />
               )}
             </TouchableOpacity>
            </View>
             <TouchableOpacity style={{ alignSelf: "flex-end", marginTop: 10 }} onPress={() => router.push('/(auth)/forgot-password')}>
-            <Text style={{ color: "#0071E3", fontWeight: "600" }}>Forgot password?</Text>
+            <Text style={{ color: colors.primary, fontFamily: fonts.semibold }}>Forgot password?</Text>
           </TouchableOpacity>
           </View>
       {errorMessage && <Text style={styles.errorText}>{errorMessage}</Text>}
-      <TouchableOpacity activeOpacity={0.8} onPress={handleSignin} disabled={isLoggingIn || isCheckingProfile}>
+      <TouchableOpacity activeOpacity={0.8} onPress={handleSignin} disabled={isLoggingIn || isCheckingProfile} accessibilityRole="button" accessibilityState={{ busy: isLoggingIn || isCheckingProfile }}>
         <View style={styles.signInButton}>
-          <Text style={styles.signInText}>Sign in</Text>
-          <ArrowRight size={22} color="white" style={{ marginLeft: 8 }} />
+          <Text style={styles.signInText}>{isLoggingIn || isCheckingProfile ? 'Signing in…' : 'Sign in'}</Text>
+          <ArrowRight size={22} color={colors.onPrimary} style={{ marginLeft: 8 }} />
         </View>
 </TouchableOpacity>
 <View>
-  <View style={styles.dividerRow}>
-        <View style={styles.dividerLine} />
-        <Text style={styles.dividerText}>OR CONTINUE WITH</Text>
-        <View style={styles.dividerLine} />
-      </View>
-
-       <TouchableOpacity activeOpacity={0.7}>
-        <View style={styles.googleButton}>
-          <Text style={styles.gLetter}>G</Text>
-          <Text style={styles.googleText}>Continue with Google</Text>
-        </View>
-      </TouchableOpacity>
    <View style={styles.footerRow}>
         <Text style={styles.footerText}>New to NutriLens? </Text>
         <TouchableOpacity onPress={()=>{
@@ -158,7 +153,7 @@ export default SignIN
 const styles=StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: colors.surface,
     padding: 16,
   
   },
@@ -172,104 +167,58 @@ const styles=StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 50,
-    backgroundColor: "#0071E3",
+    backgroundColor: colors.primary,
     justifyContent: "center",
     alignItems: "center",
   },
   brandText: {
     fontSize: 20,
-    fontWeight: "700",
-    color: "#111",
+    fontFamily: fonts.bold,
+    color: colors.onSurface,
   },
   label: {
     fontSize: 12,
-    fontWeight: "600",
-    color: "#444",
-    letterSpacing: 0.5,
+    fontFamily: fonts.semibold,
+    color: colors.onSurfaceVariant,
     marginBottom: 8,
   },
   inputWrapper: {
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#ddd",
+    borderColor: colors.outlineVariant,
     borderRadius: 30,
     paddingHorizontal: 16,
     height: 55,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
   },
   icon: {
     marginRight: 10,
   },
   input:{
     flex:1,
-    fontSize:16,
-    color:"#000",
+    fontFamily: fonts.regular, fontSize:16,
+    color:colors.onSurface,
   },
   signInButton: {
-  backgroundColor: "#0071E3",
+  backgroundColor: colors.primary,
   paddingVertical: 16,
   borderRadius: 50,
   marginTop: 20,
   justifyContent: "center",
   alignItems: "center",
   flexDirection: "row",
-  shadowColor: "#0071E3",
-  shadowOffset: { width: 0, height: 6 },
-  shadowOpacity: 0.3,
-  shadowRadius: 10,
-  elevation: 6,
+  ...elevation.level3,
 },
   signInText: {
-  color: "white",
+  color: colors.onPrimary,
   fontSize: 18,
-  fontWeight: "700",
+  fontFamily: fonts.bold,
 },
- dividerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginVertical: 25,
-  },
   errorText: {
-    color: '#B42318',
-    fontSize: 14,
+    color: colors.error,
+    fontFamily: fonts.regular, fontSize: 14,
     marginTop: 12,
     textAlign: 'center',
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: "#e0e0e0",
-  },
-   dividerText: {
-    marginHorizontal: 10,
-    fontSize: 12,
-    fontWeight: "600",
-    color: "gray",
-    letterSpacing: 0.5,
-  },
-   googleButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "#e0e0e0",
-    borderRadius: 50,
-    paddingVertical: 16,
-  },
-  gLetter: {
-    fontSize:18,
-    fontWeight:"bold",
-    color:"#EA4335",
-    marginRight:10,
-  },
-   googleText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#111",
   },
    footerRow: {
     flexDirection: "row",
@@ -277,12 +226,12 @@ const styles=StyleSheet.create({
     marginTop: 20,
   },
   footerText: {
-    fontSize: 15,
-    color: "gray",
+    fontFamily: fonts.regular, fontSize: 15,
+    color: colors.onSurfaceVariant,
   },
   footerLink: {
     fontSize: 15,
-    color: "#0071E3",
-    fontWeight: "700",
+    color: colors.primary,
+    fontFamily: fonts.bold,
   },
 })

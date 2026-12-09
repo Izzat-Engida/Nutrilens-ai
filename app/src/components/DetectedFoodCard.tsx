@@ -1,71 +1,134 @@
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { Beef, Minus, Plus, Salad, Trash2, Utensils } from "lucide-react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Minus, Pencil, Plus, Search, Trash2, Utensils } from "lucide-react-native";
 import { DetectedFood } from "../types/scan";
+import { colors, radius, fonts } from '@/theme'
 
 type DetectedFoodCardProps = {
   food: DetectedFood;
   onDecrease: () => void;
   onIncrease: () => void;
   onRemove: () => void;
+  onSwap: (name: string) => void;
+  onSearch: () => void;
 };
 
-const DetectedFoodCard = ({
-  food,
-  onDecrease,
-  onIncrease,
-  onRemove,
-}: DetectedFoodCardProps) => {
+const matchLabel = (confidence: number | null) => {
+  if (confidence === null) return { text: "Your pick", tone: "neutral" as const };
+  if (confidence >= 0.7) return { text: "Likely match", tone: "good" as const };
+  if (confidence >= 0.4) return { text: "Possible match", tone: "neutral" as const };
+  return { text: "Unsure, please check", tone: "warn" as const };
+};
+
+const DetectedFoodCard = ({ food, onDecrease, onIncrease, onRemove, onSwap, onSearch }: DetectedFoodCardProps) => {
+  const match = matchLabel(food.confidence);
+
   return (
     <View style={styles.foodCard}>
-      <View style={styles.foodIcon}>
-        {food.id === "salad" ? (
-          <Salad size={22} color="#1F8A5B" />
-        ) : food.id === "chicken" ? (
-          <Beef size={22} color="#A44720" />
-        ) : (
-          <Utensils size={22} color="#0071E3" />
-        )}
-      </View>
-
-      <View style={styles.foodContent}>
-        <View style={styles.foodTitleRow}>
-          <Text style={styles.foodName}>{food.name}</Text>
-          <Text style={styles.confidence}>{food.confidence}%</Text>
+      <View style={styles.headerRow}>
+        <View style={styles.foodIcon}>
+          <Utensils size={22} color={colors.primary} />
         </View>
 
-        <Text style={styles.foodMeta}>
-          {food.calories} kcal • {food.protein}g protein
+        <Pressable
+          accessibilityHint="Opens the food list to change it"
+          accessibilityLabel={`${food.name}, change food`}
+          accessibilityRole="button"
+          onPress={onSearch}
+          style={styles.foodContent}
+        >
+          <View style={styles.nameRow}>
+            <Text style={styles.foodName} numberOfLines={2}>
+              {food.name}
+            </Text>
+            <Pencil size={14} color={colors.onSurfaceVariant} />
+          </View>
+          <Text
+            style={[
+              styles.match,
+              match.tone === "good" && styles.matchGood,
+              match.tone === "warn" && styles.matchWarn,
+            ]}
+          >
+            {match.text}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityLabel={`Remove ${food.name}`}
+          accessibilityRole="button"
+          onPress={onRemove}
+          style={styles.deleteButton}
+        >
+          <Trash2 size={20} color={colors.error} />
+        </Pressable>
+      </View>
+
+      <View style={styles.portionRow}>
+        <Pressable
+          accessibilityLabel={`Decrease ${food.name} portion`}
+          accessibilityRole="button"
+          onPress={onDecrease}
+          style={styles.stepperButton}
+        >
+          <Minus size={18} color={colors.onSurface} />
+        </Pressable>
+
+        <Text style={styles.gramsText} accessibilityLabel={`${food.grams} grams`}>
+          {food.grams} g
         </Text>
 
-        <View style={styles.portionRow}>
-          <TouchableOpacity
-            accessibilityLabel={`Decrease ${food.name} portion`}
-            onPress={onDecrease}
-            style={styles.stepperButton}
-          >
-            <Minus size={16} color="#111827" />
-          </TouchableOpacity>
+        <Pressable
+          accessibilityLabel={`Increase ${food.name} portion`}
+          accessibilityRole="button"
+          onPress={onIncrease}
+          style={styles.stepperButton}
+        >
+          <Plus size={18} color={colors.onSurface} />
+        </Pressable>
 
-          <Text style={styles.gramsText}>{food.grams}g</Text>
-
-          <TouchableOpacity
-            accessibilityLabel={`Increase ${food.name} portion`}
-            onPress={onIncrease}
-            style={styles.stepperButton}
-          >
-            <Plus size={16} color="#111827" />
-          </TouchableOpacity>
+        <View style={styles.nutritionBlock}>
+          <Text style={styles.calories}>≈ {food.calories} kcal</Text>
+          <Text style={styles.macros}>
+            {food.protein} g protein · {food.carbs} g carbs · {food.fat} g fat
+          </Text>
         </View>
       </View>
 
-      <TouchableOpacity
-        accessibilityLabel={`Remove ${food.name}`}
-        onPress={onRemove}
-        style={styles.deleteButton}
-      >
-        <Trash2 size={18} color="#EF4444" />
-      </TouchableOpacity>
+      {food.isGenericEstimate && (
+        <Text style={styles.estimateNote}>
+          We don't have nutrition data for this food yet, so this is a rough average. Pick a closer match below if you can.
+        </Text>
+      )}
+
+      <View style={styles.alternatives}>
+          <Text style={styles.alternativesLabel}>
+            {food.alternatives.length > 0 ? "Not right? It might be" : "Not right?"}
+          </Text>
+          <View style={styles.chipRow}>
+            {food.alternatives.map((name) => (
+              <Pressable
+                key={name}
+                accessibilityLabel={`Change to ${name}`}
+                accessibilityRole="button"
+                hitSlop={4}
+                onPress={() => onSwap(name)}
+                style={({ pressed }) => [styles.chip, pressed && styles.chipPressed]}
+              >
+                <Text style={styles.chipText}>{name}</Text>
+              </Pressable>
+            ))}
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={4}
+              onPress={onSearch}
+              style={({ pressed }) => [styles.chip, styles.chipSearch, pressed && styles.chipPressed]}
+            >
+              <Search size={14} color={colors.primary} />
+              <Text style={[styles.chipText, styles.chipSearchText]}>Search all foods</Text>
+            </Pressable>
+          </View>
+        </View>
     </View>
   );
 };
@@ -74,18 +137,20 @@ export default DetectedFoodCard;
 
 const styles = StyleSheet.create({
   foodCard: {
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderColor: "#EEF0F3",
-    borderRadius: 8,
+    backgroundColor: colors.surface,
+    borderColor: colors.outlineVariant,
+    borderRadius: 12,
     borderWidth: 1,
-    flexDirection: "row",
     padding: 14,
+  },
+  headerRow: {
+    alignItems: "center",
+    flexDirection: "row",
   },
   foodIcon: {
     alignItems: "center",
-    backgroundColor: "#F5F5F7",
-    borderRadius: 24,
+    backgroundColor: colors.primaryContainer,
+    borderRadius: radius.lg,
     height: 48,
     justifyContent: "center",
     marginRight: 12,
@@ -93,53 +158,123 @@ const styles = StyleSheet.create({
   },
   foodContent: {
     flex: 1,
+    minWidth: 0,
   },
-  foodTitleRow: {
+  nameRow: {
     alignItems: "center",
     flexDirection: "row",
-    justifyContent: "space-between",
+    gap: 6,
   },
   foodName: {
-    color: "#111827",
-    fontSize: 16,
-    fontWeight: "800",
+    color: colors.onSurface,
+    flexShrink: 1,
+    fontSize: 17,
+    fontFamily: fonts.bold,
   },
-  confidence: {
-    color: "#0071E3",
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  foodMeta: {
-    color: "#6B7280",
+  match: {
+    color: colors.onSurfaceVariant,
     fontSize: 13,
-    marginTop: 3,
+    fontFamily: fonts.semibold,
+    marginTop: 2,
+  },
+  matchGood: {
+    color: colors.success,
+  },
+  matchWarn: {
+    color: colors.warning,
+  },
+  deleteButton: {
+    alignItems: "center",
+    height: 48,
+    justifyContent: "center",
+    marginRight: -8,
+    width: 48,
   },
   portionRow: {
     alignItems: "center",
     flexDirection: "row",
-    gap: 10,
+    gap: 4,
     marginTop: 12,
   },
   stepperButton: {
     alignItems: "center",
-    backgroundColor: "#F5F5F7",
-    borderRadius: 18,
-    height: 36,
+    backgroundColor: colors.surfaceVariant,
+    borderRadius: radius.lg,
+    height: 48,
     justifyContent: "center",
-    width: 36,
+    width: 48,
   },
   gramsText: {
-    color: "#111827",
-    fontSize: 15,
-    fontWeight: "800",
-    minWidth: 56,
+    color: colors.onSurface,
+    fontSize: 16,
+    fontVariant: ["tabular-nums"],
+    fontFamily: fonts.bold,
+    minWidth: 64,
     textAlign: "center",
   },
-  deleteButton: {
-    alignItems: "center",
-    height: 40,
+  nutritionBlock: {
+    alignItems: "flex-end",
+    flex: 1,
+    minWidth: 0,
+  },
+  calories: {
+    color: colors.onSurface,
+    fontSize: 16,
+    fontVariant: ["tabular-nums"],
+    fontFamily: fonts.bold,
+  },
+  macros: {
+    color: colors.onSurfaceVariant,
+    fontFamily: fonts.regular, fontSize: 12,
+    marginTop: 2,
+    textAlign: "right",
+  },
+  estimateNote: {
+    color: colors.warning,
+    fontFamily: fonts.regular, fontSize: 13,
+    lineHeight: 18,
+    marginTop: 12,
+  },
+  alternatives: {
+    borderTopColor: colors.surfaceVariant,
+    borderTopWidth: 1,
+    marginTop: 12,
+    paddingTop: 10,
+  },
+  alternativesLabel: {
+    color: colors.onSurfaceVariant,
+    fontFamily: fonts.regular, fontSize: 13,
+    marginBottom: 8,
+  },
+  chipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  chip: {
+    borderColor: colors.outline,
+    borderRadius: 8,
+    borderWidth: 1,
     justifyContent: "center",
-    marginLeft: 8,
-    width: 34,
+    minHeight: 40,
+    paddingHorizontal: 14,
+  },
+  chipPressed: {
+    backgroundColor: colors.primaryContainer,
+    borderColor: colors.primary,
+  },
+  chipSearch: {
+    alignItems: "center",
+    borderColor: colors.primary,
+    flexDirection: "row",
+    gap: 6,
+  },
+  chipSearchText: {
+    color: colors.primary,
+  },
+  chipText: {
+    color: colors.onSurface,
+    fontSize: 14,
+    fontFamily: fonts.semibold,
   },
 });

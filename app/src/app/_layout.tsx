@@ -11,6 +11,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import { finishAuthRestoration, setCredentials } from '../store/auth/authSlice';
 import { restoreAuthSession } from '../store/auth/authStorage';
 import type { RootState } from '../store';
+import { colors } from '@/theme'
+import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -19,6 +21,15 @@ function AppBootstrap() {
   const router = useRouter();
   const pathname = usePathname();
   const { accessToken, isRestoring } = useSelector((state: RootState) => state.auth);
+  // If fonts fail to load, carry on with the system font rather than blocking.
+  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
+  const fontsReady = fontsLoaded || Boolean(fontError);
+
+  useEffect(() => {
+    if (!isRestoring && fontsReady) {
+      void SplashScreen.hideAsync().catch(() => undefined);
+    }
+  }, [isRestoring, fontsReady]);
 
   useEffect(() => {
     if (!isRestoring && !accessToken && pathname.startsWith('/pages')) {
@@ -40,7 +51,6 @@ function AppBootstrap() {
       } finally {
         if (active) {
           dispatch(finishAuthRestoration());
-          await SplashScreen.hideAsync().catch(() => undefined);
         }
       }
     };
@@ -51,10 +61,10 @@ function AppBootstrap() {
     };
   }, [dispatch]);
 
-  if (isRestoring) {
+  if (isRestoring || !fontsReady) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#0071E3" />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -84,6 +94,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
 });

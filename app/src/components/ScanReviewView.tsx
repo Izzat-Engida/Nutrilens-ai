@@ -7,10 +7,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { ArrowLeft, ChevronRight, RefreshCcw, Sparkles } from "lucide-react-native";
+import { ArrowLeft, ChevronRight, Plus, RefreshCcw } from "lucide-react-native";
 import MealPreview from "./MealPreview";
 import DetectedFoodCard from "./DetectedFoodCard";
 import { DetectedFood } from "../types/scan";
+import { colors, fonts } from '@/theme'
 
 type ScanReviewViewProps = {
   foods: DetectedFood[];
@@ -23,6 +24,9 @@ type ScanReviewViewProps = {
   onIncreasePortion: (id: string) => void;
   onDecreasePortion: (id: string) => void;
   onRemoveFood: (id: string) => void;
+  onSwapFood: (id: string, name: string) => void;
+  onSearchFood: (id: string) => void;
+  onAddFood: () => void;
   onCalculate: () => void;
 };
 
@@ -37,6 +41,9 @@ const ScanReviewView = ({
   onIncreasePortion,
   onDecreasePortion,
   onRemoveFood,
+  onSwapFood,
+  onSearchFood,
+  onAddFood,
   onCalculate,
 }: ScanReviewViewProps) => {
   return (
@@ -46,17 +53,17 @@ const ScanReviewView = ({
     >
       <View style={styles.topBar}>
         <TouchableOpacity
-          accessibilityLabel="Back to scan camera"
+          accessibilityLabel="Discard scan and go back to camera"
           onPress={onBack}
           style={styles.iconButton}
         >
-          <ArrowLeft size={22} color="#111827" />
+          <ArrowLeft size={22} color={colors.onSurface} />
         </TouchableOpacity>
 
         <View style={styles.titleBlockCentered}>
-          <Text style={styles.screenTitle}>Review Meal</Text>
+          <Text style={styles.screenTitle}>Check your meal</Text>
           <Text style={styles.screenSubtitle}>
-            Adjust the store results before calculating.
+            Fix the food name or portion if it looks off.
           </Text>
         </View>
 
@@ -66,11 +73,8 @@ const ScanReviewView = ({
       <MealPreview imageUri={imageUri} scanCount={scanCount} compact />
 
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Detected Foods</Text>
-        <View style={styles.aiBadge}>
-          <Sparkles size={14} color="#0071E3" />
-          <Text style={styles.aiBadgeText}>Store data</Text>
-        </View>
+        <Text style={styles.sectionTitle}>What we found</Text>
+        <Text style={styles.sectionHint}>Values are estimates</Text>
       </View>
 
       <View style={styles.foodList}>
@@ -81,16 +85,32 @@ const ScanReviewView = ({
             onDecrease={() => onDecreasePortion(food.id)}
             onIncrease={() => onIncreasePortion(food.id)}
             onRemove={() => onRemoveFood(food.id)}
+            onSwap={(name) => onSwapFood(food.id, name)}
+            onSearch={() => onSearchFood(food.id)}
           />
         ))}
+        {foods.length === 0 && (
+          <Text style={styles.emptyText}>
+            No foods left. Add what you ate, or re-scan the plate.
+          </Text>
+        )}
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={onAddFood}
+          style={styles.addFoodButton}
+        >
+          <Plus size={18} color={colors.primary} />
+          <Text style={styles.addFoodText}>Add another food</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.inputBlock}>
-        <Text style={styles.inputLabel}>Anything missing?</Text>
+        <Text style={styles.inputLabel}>Anything else on the plate?</Text>
+        <Text style={styles.inputHint}>Saved as a note with this meal.</Text>
         <TextInput
           multiline
-          placeholder="Example: one Coke and two boiled eggs"
-          placeholderTextColor="#9CA3AF"
+          placeholder="e.g. one Coke and two boiled eggs"
+          placeholderTextColor={colors.placeholder}
           onChangeText={onChangeMissingFood}
           value={missingFoodText}
           style={styles.textArea}
@@ -99,7 +119,7 @@ const ScanReviewView = ({
 
       <View style={styles.actionRow}>
         <TouchableOpacity onPress={onReset} style={styles.secondaryButton}>
-          <RefreshCcw size={18} color="#111827" />
+          <RefreshCcw size={18} color={colors.onSurface} />
           <Text style={styles.secondaryButtonText}>Re-scan</Text>
         </TouchableOpacity>
 
@@ -111,8 +131,8 @@ const ScanReviewView = ({
             foods.length === 0 && styles.primaryButtonDisabled,
           ]}
         >
-          <Text style={styles.primaryButtonText}>Calculate</Text>
-          <ChevronRight size={18} color="#FFFFFF" />
+          <Text style={styles.primaryButtonText}>See totals</Text>
+          <ChevronRight size={18} color={colors.onPrimary} />
         </TouchableOpacity>
       </View>
     </ScrollView>
@@ -124,7 +144,7 @@ export default ScanReviewView;
 const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 20,
-    paddingBottom: 116,
+    paddingBottom: 32,
   },
   topBar: {
     alignItems: "center",
@@ -139,21 +159,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   screenTitle: {
-    color: "#111827",
-    fontSize: 30,
-    fontWeight: "800",
+    color: colors.onSurface,
+    fontSize: 24,
+    fontFamily: fonts.bold,
   },
   screenSubtitle: {
-    color: "#6B7280",
-    fontSize: 14,
+    color: colors.onSurfaceVariant,
+    fontFamily: fonts.regular, fontSize: 14,
     lineHeight: 20,
     marginTop: 4,
     textAlign: "center",
   },
   iconButton: {
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderColor: "#E5E7EB",
+    backgroundColor: colors.surface,
+    borderColor: colors.outlineVariant,
     borderRadius: 25,
     borderWidth: 1,
     height: 50,
@@ -171,23 +191,40 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   sectionTitle: {
-    color: "#111827",
+    color: colors.onSurface,
     fontSize: 20,
-    fontWeight: "800",
+    fontFamily: fonts.bold,
   },
-  aiBadge: {
+  sectionHint: {
+    color: colors.onSurfaceVariant,
+    fontFamily: fonts.regular, fontSize: 13,
+  },
+  addFoodButton: {
     alignItems: "center",
-    backgroundColor: "#EAF4FF",
-    borderRadius: 16,
+    borderColor: colors.primary,
+    borderRadius: 12,
+    borderStyle: "dashed",
+    borderWidth: 1,
     flexDirection: "row",
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    gap: 8,
+    height: 52,
+    justifyContent: "center",
   },
-  aiBadgeText: {
-    color: "#0071E3",
-    fontSize: 12,
-    fontWeight: "800",
+  addFoodText: {
+    color: colors.primary,
+    fontSize: 15,
+    fontFamily: fonts.bold,
+  },
+  emptyText: {
+    color: colors.onSurfaceVariant,
+    fontFamily: fonts.regular, fontSize: 15,
+    lineHeight: 21,
+  },
+  inputHint: {
+    color: colors.onSurfaceVariant,
+    fontFamily: fonts.regular, fontSize: 13,
+    marginBottom: 10,
+    marginTop: -6,
   },
   foodList: {
     gap: 12,
@@ -196,18 +233,18 @@ const styles = StyleSheet.create({
     marginTop: 22,
   },
   inputLabel: {
-    color: "#111827",
+    color: colors.onSurface,
     fontSize: 16,
-    fontWeight: "800",
+    fontFamily: fonts.bold,
     marginBottom: 10,
   },
   textArea: {
-    backgroundColor: "#FFFFFF",
-    borderColor: "#E5E7EB",
+    backgroundColor: colors.surface,
+    borderColor: colors.outlineVariant,
     borderRadius: 8,
     borderWidth: 1,
-    color: "#111827",
-    fontSize: 15,
+    color: colors.onSurface,
+    fontFamily: fonts.regular, fontSize: 15,
     minHeight: 104,
     padding: 14,
     textAlignVertical: "top",
@@ -219,8 +256,8 @@ const styles = StyleSheet.create({
   },
   secondaryButton: {
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderColor: "#E5E7EB",
+    backgroundColor: colors.surface,
+    borderColor: colors.outlineVariant,
     borderRadius: 8,
     borderWidth: 1,
     flex: 1,
@@ -230,13 +267,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   secondaryButtonText: {
-    color: "#111827",
+    color: colors.onSurface,
     fontSize: 15,
-    fontWeight: "800",
+    fontFamily: fonts.bold,
   },
   primaryButton: {
     alignItems: "center",
-    backgroundColor: "#0071E3",
+    backgroundColor: colors.primary,
     borderRadius: 8,
     flex: 1,
     flexDirection: "row",
@@ -245,11 +282,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   primaryButtonDisabled: {
-    backgroundColor: "#93C5FD",
+    backgroundColor: colors.primaryDisabled,
   },
   primaryButtonText: {
-    color: "#FFFFFF",
+    color: colors.onPrimary,
     fontSize: 15,
-    fontWeight: "800",
+    fontFamily: fonts.bold,
   },
 });

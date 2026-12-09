@@ -1,12 +1,14 @@
 import { View, Text,StyleSheet,TouchableOpacity,
      ScrollView, NativeSyntheticEvent, NativeScrollEvent, LayoutChangeEvent
  } from 'react-native'
+import type { ScrollViewInstance } from 'react-native';
 import {useState,useRef,useEffect} from 'react'
 
 import { Sparkles, Target } from 'lucide-react-native'
 import { SafeAreaView } from "react-native-safe-area-context";
 import {setOnboardingData} from "@/store/onboarding/onboardingSlice";
 import { useDispatch } from 'react-redux';
+import { colors, radius, fonts } from '@/theme'
 
 const kgToLb = (kg: number) => Math.round(kg * 2.20462)
 const lbToKg = (lb: number) => Math.round(lb / 2.20462)
@@ -48,7 +50,7 @@ const RulerPicker = ({
   min, max, value, unit, onChange,
   majorEvery = 5, formatMajorLabel, formatBigValue,
 }: RulerPickerProps) => {
-  const scrollRef = useRef<ScrollView>(null)
+  const scrollRef = useRef<ScrollViewInstance>(null)
   const [containerWidth, setContainerWidth] = useState(0)
   const [liveValue, setLiveValue] = useState(value)
   const hasMounted = useRef(false)
@@ -179,7 +181,7 @@ const TargetCard = () => {
     <SafeAreaView style={styles.container}>
             <View>
         <View style={styles.labelRow}>
-            <Text style={[styles.subheading, { fontSize: 13, letterSpacing: 1 }]}>TARGET WEIGHT</Text>
+            <Text style={[styles.subheading, { fontFamily: fonts.semibold, fontSize: 14, color: colors.onSurface, }]}>Target weight</Text>
         <UnitToggle options={["kg", "lb"]} selected={weightUnit} onSelect={(u) => setWeightUnit(u as "kg" | "lb")} />
         </View>
          {weightUnit === "kg" ? (
@@ -214,21 +216,17 @@ const TargetCard = () => {
         )}
       </View>
       <View>
-        <Text style={[styles.subheading, { fontSize: 13, marginBottom: 10, letterSpacing: 1 }]}>PACE</Text>
+        <Text style={[styles.subheading, { fontFamily: fonts.semibold, fontSize: 14, color: colors.onSurface, marginBottom: 10, }]}>Pace</Text>
         <View style={{flexDirection:"row",justifyContent:"space-between",marginBottom:24}}>
         {
             paces.map((data,index)=>(
                 <TouchableOpacity key={index} onPress={()=>handlePress(index)}>
                 <View style={[styles.paceCard,{
-                borderColor: (pace === index) ? "#0071E3" : "#f5f5f7",
-                shadowColor: (pace === index) ? "#0071E3" : "transparent",
-                shadowOpacity: (pace === index) ? 0.15 : 0,
-                shadowRadius: (pace === index) ? 10 : 0,
-                shadowOffset: { width: 0, height: 4 },
-                backgroundColor: (pace === index) ? "#0071e31d" : "#f5f5f7"
+                borderColor: (pace === index) ? colors.primary : colors.surfaceVariant,
+                backgroundColor: (pace === index) ? colors.primaryContainer : colors.surfaceVariant
                 }]}>
-                    <Text style={[styles.subheading,{fontSize:16,fontWeight:"800",color:(pace===index)?"#0071E3":"#000"}]}>{data.label}</Text>
-                    <Text style={[styles.subheading,{fontSize:16,fontWeight:"800",color:(pace===index)?"#0071E3":"#000"}]}>{(weightUnit==="kg")?data.valueinKg:data.valueinLbs} {weightUnit==="kg"?"kg/wk":"lb/wk"}</Text>
+                    <Text style={[styles.subheading,{fontSize:16,fontFamily: fonts.bold,color:(pace===index)?colors.primary:colors.onSurface}]}>{data.label}</Text>
+                    <Text style={[styles.subheading,{fontSize:16,fontFamily: fonts.bold,color:(pace===index)?colors.primary:colors.onSurface}]}>{(weightUnit==="kg")?data.valueinKg:data.valueinLbs} {weightUnit==="kg"?"kg/wk":"lb/wk"}</Text>
                 </View>
                 </TouchableOpacity>
             ))
@@ -239,20 +237,20 @@ const TargetCard = () => {
         <View style={styles.planCard}>
           <View style={styles.planHeaderRow}>
             <View style={styles.planIconCircle}>
-              <Sparkles size={16} color="#0071E3" />
+              <Sparkles size={16} color={colors.primary} />
             </View>
-            <Text style={styles.planHeaderText}>YOUR AI PLAN</Text>
+            <Text style={styles.planHeaderText}>Your plan</Text>
           </View>
           <View style={styles.planStatsRow}>
             <View style={styles.planStatBox}>
-              <Text style={styles.planStatLabel}>DAILY CALORIES</Text>
+              <Text style={styles.planStatLabel}>Daily calories</Text>
               <Text style={styles.planStatValue}>
                 {dailyCalories}
                 <Text style={styles.planStatUnit}> kcal</Text>
               </Text>
             </View>
             <View style={[styles.planStatBox, { marginLeft: 12 }]}>
-              <Text style={styles.planStatLabel}>ETA TO GOAL</Text>
+              <Text style={styles.planStatLabel}>Time to goal</Text>
               <Text style={styles.planStatValue}>
                 {weeksToGoal}
                 <Text style={styles.planStatUnit}> weeks</Text>
@@ -261,7 +259,7 @@ const TargetCard = () => {
           </View>
 
           <View style={styles.planFooterPill}>
-            <Target size={14} color="#0071E3" />
+            <Target size={14} color={colors.primary} />
             <Text style={styles.planFooterText}>Adjustable anytime in Profile</Text>
           </View>
         </View>
@@ -273,7 +271,7 @@ const TargetCard = () => {
 export default TargetCard
 const styles=StyleSheet.create({
     container: {
-    backgroundColor: "#fff",
+    backgroundColor: colors.surface,
     paddingHorizontal: 20,
     paddingTop: 20,
   },
@@ -282,14 +280,14 @@ const styles=StyleSheet.create({
   },
   heading: {
     fontSize: 28,
-    fontWeight: "800",
-    color: "#000",
+    fontFamily: fonts.bold,
+    color: colors.onSurface,
     marginBottom: 8,
   },
   subheading: {
     fontSize: 15,
-    fontWeight: "400",
-    color: "gray",
+    fontFamily: fonts.regular,
+    color: colors.onSurfaceVariant,
     lineHeight: 20,
   },
   labelRow: {
@@ -301,8 +299,8 @@ const styles=StyleSheet.create({
   },
     unitToggle: {
     flexDirection: "row",
-    backgroundColor: "#f0f0f2",
-    borderRadius: 20,
+    backgroundColor: colors.surfaceVariant,
+    borderRadius: radius.lg,
     padding: 3,
   },
   unitToggleOption: {
@@ -311,38 +309,34 @@ const styles=StyleSheet.create({
     borderRadius: 17,
   },
   unitToggleOptionActive: {
-    backgroundColor: "#fff",
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
+    backgroundColor: colors.surface,
   },
   unitToggleText: {
     fontSize: 13,
-    fontWeight: "600",
-    color: "gray",
+    fontFamily: fonts.semibold,
+    color: colors.onSurfaceVariant,
   },
   unitToggleTextActive: {
-    color: "#000",
+    color: colors.onSurface,
   },
     rulerBigValue: {
     fontSize: 34,
-    fontWeight: "800",
-    color: "#000",
+    fontFamily: fonts.bold,
+    color: colors.onSurface,
     textAlign: "center",
     marginBottom: 6,
   },
   rulerUnit: {
     fontSize: 16,
-    fontWeight: "500",
-    color: "gray",
+    fontFamily: fonts.medium,
+    color: colors.onSurfaceVariant,
   },
   rulerContainer: {
     height: 70,
     justifyContent: "center",
   },
   tick: {
-    backgroundColor: "#d1d1d6",
+    backgroundColor: colors.outline,
     borderRadius: 2,
   },
   tickMinor: {
@@ -352,11 +346,11 @@ const styles=StyleSheet.create({
   tickMajor: {
     width: 2,
     height: 32,
-    backgroundColor: "#9a9aa0",
+    backgroundColor: colors.disabled,
   },
   tickLabel: {
-    fontSize: 11,
-    color: "gray",
+    fontFamily: fonts.regular, fontSize: 11,
+    color: colors.onSurfaceVariant,
     marginTop: 4,
     position: "absolute",
     top: 34,
@@ -371,12 +365,12 @@ const styles=StyleSheet.create({
     bottom: 14,
     width: 3,
     marginLeft: -1.5,
-    backgroundColor: "#0071E3",
+    backgroundColor: colors.primary,
     borderRadius: 2,
   },
   paceCard:{
         borderWidth: 2,
-    borderColor: "#d1d1d6",
+    borderColor: colors.outline,
     borderRadius: 50,
     paddingVertical: 14,
     paddingHorizontal: 18,
@@ -386,8 +380,8 @@ const styles=StyleSheet.create({
   },
   planCard: {
     borderWidth: 1,
-    borderColor: "#f0f0f2",
-    borderRadius: 24,
+    borderColor: colors.outlineVariant,
+    borderRadius: radius.lg,
     padding: 16,
     marginTop: 4,
   },
@@ -400,16 +394,15 @@ const styles=StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: "#0071e31d",
+    backgroundColor: colors.primaryContainer,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 8,
   },
    planHeaderText: {
     fontSize: 13,
-    fontWeight: "700",
-    color: "#0071E3",
-    letterSpacing: 0.5,
+    fontFamily: fonts.bold,
+    color: colors.primary,
   },
    planStatsRow: {
     flexDirection: "row",
@@ -417,39 +410,38 @@ const styles=StyleSheet.create({
   },
   planStatBox: {
     flex: 1,
-    backgroundColor: "#f5f5f7",
+    backgroundColor: colors.surfaceVariant,
     borderRadius: 16,
     padding: 14,
   },
    planStatLabel: {
     fontSize: 11,
-    fontWeight: "600",
-    color: "gray",
-    letterSpacing: 0.5,
+    fontFamily: fonts.semibold,
+    color: colors.onSurfaceVariant,
     marginBottom: 6,
   },
    planStatValue: {
     fontSize: 22,
-    fontWeight: "800",
-    color: "#000",
+    fontFamily: fonts.bold,
+    color: colors.onSurface,
   },
    planStatUnit: {
     fontSize: 13,
-    fontWeight: "600",
-    color: "gray",
+    fontFamily: fonts.semibold,
+    color: colors.onSurfaceVariant,
   },
   planFooterPill: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#0071e31d",
+    backgroundColor: colors.primaryContainer,
     borderRadius: 16,
     paddingVertical: 12,
     paddingHorizontal: 14,
   },
   planFooterText: {
     fontSize: 13,
-    fontWeight: "600",
-    color: "#0071E3",
+    fontFamily: fonts.semibold,
+    color: colors.primary,
     marginLeft: 8,
   },
 })

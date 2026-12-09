@@ -1,19 +1,14 @@
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native'
 import React from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { LucideIcon, Cookie, Moon, Sun, Coffee, ChevronRight, Sparkles, Plus, Trash2 } from 'lucide-react-native'
+import { ChevronRight, Sparkles, Plus, Trash2 } from 'lucide-react-native'
+import { mealTypeMeta } from '@/components/mealTypeMeta'
 import { useRouter } from 'expo-router'
 import { useGetMealsQuery, useDeleteMealMutation } from '@/store/meals/mealsApi'
 import { firstFoodName, firstPortion, mealCalories } from '@/store/utils/meals'
 import { formatClock, isoDate } from '@/store/utils/dates'
 import type { MealType } from '@/types/scan'
-
-const mealTypeMeta: Record<MealType, { label: string; icon: LucideIcon }> = {
-  breakfast: { label: 'Breakfast', icon: Coffee },
-  lunch: { label: 'Lunch', icon: Sun },
-  dinner: { label: 'Dinner', icon: Moon },
-  snack: { label: 'Snacks', icon: Cookie },
-}
+import { colors, radius, fonts } from '@/theme'
 
 const Meals = () => {
   const router = useRouter()
@@ -39,7 +34,7 @@ const Meals = () => {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
           <View>
@@ -55,11 +50,11 @@ const Meals = () => {
         </View>
 
         <TouchableOpacity style={styles.addButton} onPress={() => router.push('/pages/Meals/log' as any)}>
-          <Plus size={18} color="#fff" />
+          <Plus size={18} color={colors.onPrimary} />
           <Text style={styles.addButtonText}>Log a meal</Text>
         </TouchableOpacity>
 
-        {isLoading && <ActivityIndicator color="#0071E3" style={{ marginVertical: 20 }} />}
+        {isLoading && <ActivityIndicator color={colors.primary} style={{ marginVertical: 20 }} />}
 
         {!isLoading && groupOrder.length === 0 && (
           <Text style={styles.empty}>No meals yet. Scan a plate or log one manually.</Text>
@@ -77,7 +72,7 @@ const Meals = () => {
               <View style={styles.sectionHeader}>
                 <View style={styles.sectionHeaderLeft}>
                   <View style={styles.sectionIconCircle}>
-                    <SectionIcon size={20} color="#0066CC" />
+                    <SectionIcon size={20} color={colors.primary} />
                   </View>
                   <View>
                     <Text style={styles.sectionTitle}>{meta.label}</Text>
@@ -91,7 +86,7 @@ const Meals = () => {
                 <View key={meal.id} style={styles.foodCard}>
                   <View style={styles.foodCardLeft}>
                     <View style={styles.foodIconCircle}>
-                      <SectionIcon size={22} color="#0066CC" />
+                      <SectionIcon size={22} color={colors.primary} />
                     </View>
                     <View>
                       <Text style={styles.foodName}>{firstFoodName(meal)}</Text>
@@ -102,8 +97,13 @@ const Meals = () => {
                     <Text style={styles.foodCalories}>
                       {mealCalories(meal)} <Text style={styles.kcalUnit}>kcal</Text>
                     </Text>
-                    <TouchableOpacity onPress={() => confirmDelete(meal.id, firstFoodName(meal))}>
-                      <Trash2 size={16} color="#EF4444" />
+                    <TouchableOpacity
+                      accessibilityLabel={`Delete ${firstFoodName(meal)}`}
+                      accessibilityRole="button"
+                      hitSlop={14}
+                      onPress={() => confirmDelete(meal.id, firstFoodName(meal))}
+                    >
+                      <Trash2 size={20} color={colors.error} />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -112,15 +112,15 @@ const Meals = () => {
           )
         })}
 
-        <TouchableOpacity style={styles.recommendCard} onPress={() => router.push('/pages/Meals/recommendation')}>
+        <TouchableOpacity accessibilityRole="button" style={styles.recommendCard} onPress={() => router.push('/pages/Insights')}>
           <View style={styles.recommendIcon}>
-            <Sparkles color="#fff" size={20} />
+            <Sparkles color={colors.onPrimary} size={20} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.recommendTitle}>AI meal recommendations</Text>
-            <Text style={styles.recommendSubtitle}>Tailored to your remaining macros</Text>
+            <Text style={styles.recommendTitle}>What should I eat next?</Text>
+            <Text style={styles.recommendSubtitle}>Tips based on what's left today</Text>
           </View>
-          <ChevronRight color="gray" size={20} />
+          <ChevronRight color={colors.inverseOnSurfaceVariant} size={20} />
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
@@ -132,7 +132,7 @@ export default Meals
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f7',
+    backgroundColor: colors.background,
   },
   scrollContent: {
     paddingHorizontal: 20,
@@ -146,37 +146,37 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   dayLabel: {
-    color: '#6B7280',
+    color: colors.onSurfaceVariant,
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     marginBottom: 4,
   },
   sheetTitle: {
-    color: '#111827',
+    color: colors.onSurface,
     fontSize: 28,
-    fontWeight: '900',
+    fontFamily: fonts.bold,
   },
   totalBlock: {
     alignItems: 'flex-end',
   },
   totalLabel: {
-    color: '#0066CC',
+    color: colors.primary,
     fontSize: 13,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     marginBottom: 2,
   },
   totalValue: {
-    color: '#111827',
+    color: colors.onSurface,
     fontSize: 22,
-    fontWeight: '900',
+    fontFamily: fonts.bold,
   },
   kcalUnit: {
     fontSize: 13,
-    fontWeight: '600',
-    color: '#6B7280',
+    fontFamily: fonts.semibold,
+    color: colors.onSurfaceVariant,
   },
   addButton: {
-    backgroundColor: '#0071E3',
+    backgroundColor: colors.primary,
     borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
@@ -186,12 +186,12 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   addButtonText: {
-    color: '#fff',
-    fontWeight: '800',
+    color: colors.onPrimary,
+    fontFamily: fonts.bold,
     fontSize: 15,
   },
   empty: {
-    color: '#6B7280',
+    color: colors.onSurfaceVariant,
     marginBottom: 24,
   },
   section: {
@@ -211,32 +211,32 @@ const styles = StyleSheet.create({
   sectionIconCircle: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: '#E6F0FB',
+    borderRadius: radius.lg,
+    backgroundColor: colors.primaryContainer,
     justifyContent: 'center',
     alignItems: 'center',
   },
   sectionTitle: {
-    color: '#111827',
+    color: colors.onSurface,
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
   },
   sectionTime: {
-    color: '#9CA3AF',
+    color: colors.onSurfaceVariant,
     fontSize: 13,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     marginTop: 2,
   },
   sectionTotal: {
-    color: '#111827',
+    color: colors.onSurface,
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
   },
   foodCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: 16,
     paddingVertical: 14,
     paddingHorizontal: 14,
@@ -256,50 +256,50 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#F5F5F7',
+    backgroundColor: colors.surfaceVariant,
     justifyContent: 'center',
     alignItems: 'center',
   },
   foodName: {
-    color: '#111827',
+    color: colors.onSurface,
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   foodPortion: {
-    color: '#9CA3AF',
+    color: colors.onSurfaceVariant,
     fontSize: 13,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     marginTop: 2,
   },
   foodCalories: {
-    color: '#111827',
+    color: colors.onSurface,
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
   },
   recommendCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#111827',
-    borderRadius: 18,
+    backgroundColor: colors.inverseSurface,
+    borderRadius: radius.lg,
     padding: 16,
     marginTop: 8,
   },
   recommendIcon: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: '#0071E3',
+    borderRadius: radius.lg,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   recommendTitle: {
-    color: '#fff',
-    fontWeight: '800',
+    color: colors.onPrimary,
+    fontFamily: fonts.bold,
     fontSize: 15,
   },
   recommendSubtitle: {
-    color: '#9CA3AF',
+    color: colors.inverseOnSurfaceVariant,
     marginTop: 2,
   },
 })

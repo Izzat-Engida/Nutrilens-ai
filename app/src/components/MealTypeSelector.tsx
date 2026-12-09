@@ -2,6 +2,7 @@ import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Check } from "lucide-react-native";
 import { MealType, mealTypes } from "../types/scan";
+import { colors, fonts } from '@/theme'
 
 type MealTypeSelectorProps = {
   mealType: MealType;
@@ -34,7 +35,7 @@ const MealTypeSelector = ({
             >
               {type.label}
             </Text>
-            {selected && <Check size={16} color="#0071E3" />}
+            {selected && <Check size={16} color={colors.primary} />}
           </Pressable>
         );
       })}
@@ -52,8 +53,8 @@ const styles = StyleSheet.create({
   },
   mealTypeButton: {
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderColor: "#E5E7EB",
+    backgroundColor: colors.surface,
+    borderColor: colors.outlineVariant,
     borderRadius: 8,
     borderWidth: 1,
     flexDirection: "row",
@@ -62,15 +63,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   mealTypeButtonSelected: {
-    backgroundColor: "#EAF4FF",
-    borderColor: "#0071E3",
+    backgroundColor: colors.primaryContainer,
+    borderColor: colors.primary,
   },
   mealTypeText: {
-    color: "#6B7280",
+    color: colors.onSurfaceVariant,
     fontSize: 14,
-    fontWeight: "800",
+    fontFamily: fonts.bold,
   },
   mealTypeTextSelected: {
-    color: "#0071E3",
+    color: colors.primary,
   },
 });

@@ -1,10 +1,11 @@
 import React from "react";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { ArrowLeft, Check, Flame } from "lucide-react-native";
 import MealPreview from "./MealPreview";
 import MacroTile from "./MacroTile";
 import MealTypeSelector from "./MealTypeSelector";
 import { MealType } from "../types/scan";
+import { colors, fonts } from '@/theme'
 
 type Totals = {
   calories: number;
@@ -19,6 +20,8 @@ type ScanSummaryViewProps = {
   scanCount: number;
   mealType: MealType;
   missingFoodText: string;
+  isSaving: boolean;
+  hasGenericEstimate: boolean;
   onBack: () => void;
   onSelectMealType: (mealType: MealType) => void;
   onSave: () => void;
@@ -30,6 +33,8 @@ const ScanSummaryView = ({
   scanCount,
   mealType,
   missingFoodText,
+  isSaving,
+  hasGenericEstimate,
   onBack,
   onSelectMealType,
   onSave,
@@ -45,13 +50,13 @@ const ScanSummaryView = ({
           onPress={onBack}
           style={styles.iconButton}
         >
-          <ArrowLeft size={22} color="#111827" />
+          <ArrowLeft size={22} color={colors.onSurface} />
         </TouchableOpacity>
 
         <View style={styles.titleBlockCentered}>
-          <Text style={styles.screenTitle}>Meal Summary</Text>
+          <Text style={styles.screenTitle}>Meal totals</Text>
           <Text style={styles.screenSubtitle}>
-            Save this meal to today's store data.
+            Pick the meal and save it to today's log.
           </Text>
         </View>
 
@@ -63,11 +68,11 @@ const ScanSummaryView = ({
       <View style={styles.summaryCard}>
         <View style={styles.summaryHeader}>
           <View style={styles.summaryIcon}>
-            <Flame size={24} color="#FFFFFF" />
+            <Flame size={24} color={colors.onPrimary} />
           </View>
           <View>
-            <Text style={styles.summaryEyebrow}>Total Calories</Text>
-            <Text style={styles.caloriesTotal}>{totals.calories} kcal</Text>
+            <Text style={styles.summaryEyebrow}>Estimated calories</Text>
+            <Text style={styles.caloriesTotal}>≈ {totals.calories} kcal</Text>
           </View>
         </View>
 
@@ -76,23 +81,34 @@ const ScanSummaryView = ({
           <MacroTile label="Carbs" value={`${totals.carbs}g`} />
           <MacroTile label="Fat" value={`${totals.fat}g`} />
         </View>
+        {hasGenericEstimate && (
+          <Text style={styles.estimateNote}>
+            Includes a rough average for a food we don't have data on yet.
+          </Text>
+        )}
       </View>
 
       <View style={styles.inputBlock}>
-        <Text style={styles.inputLabel}>Meal Type</Text>
+        <Text style={styles.inputLabel}>Which meal is this?</Text>
         <MealTypeSelector mealType={mealType} onSelect={onSelectMealType} />
       </View>
 
       {missingFoodText.trim().length > 0 && (
         <View style={styles.noteCard}>
-          <Text style={styles.noteLabel}>User correction</Text>
+          <Text style={styles.noteLabel}>Your note</Text>
           <Text style={styles.noteText}>{missingFoodText}</Text>
         </View>
       )}
 
-      <TouchableOpacity onPress={onSave} style={styles.saveButton}>
-        <Check size={20} color="#FFFFFF" />
-        <Text style={styles.saveButtonText}>Save Meal</Text>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityState={{ disabled: isSaving, busy: isSaving }}
+        disabled={isSaving}
+        onPress={onSave}
+        style={[styles.saveButton, isSaving && styles.saveButtonBusy]}
+      >
+        {isSaving ? <ActivityIndicator color={colors.onPrimary} /> : <Check size={20} color={colors.onPrimary} />}
+        <Text style={styles.saveButtonText}>{isSaving ? "Saving…" : "Save meal"}</Text>
       </TouchableOpacity>
     </ScrollView>
   );
@@ -103,7 +119,7 @@ export default ScanSummaryView;
 const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 20,
-    paddingBottom: 116,
+    paddingBottom: 32,
   },
   topBar: {
     alignItems: "center",
@@ -118,21 +134,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   screenTitle: {
-    color: "#111827",
-    fontSize: 30,
-    fontWeight: "800",
+    color: colors.onSurface,
+    fontSize: 24,
+    fontFamily: fonts.bold,
   },
   screenSubtitle: {
-    color: "#6B7280",
-    fontSize: 14,
+    color: colors.onSurfaceVariant,
+    fontFamily: fonts.regular, fontSize: 14,
     lineHeight: 20,
     marginTop: 4,
     textAlign: "center",
   },
   iconButton: {
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderColor: "#E5E7EB",
+    backgroundColor: colors.surface,
+    borderColor: colors.outlineVariant,
     borderRadius: 25,
     borderWidth: 1,
     height: 50,
@@ -144,7 +160,7 @@ const styles = StyleSheet.create({
     width: 50,
   },
   summaryCard: {
-    backgroundColor: "#111827",
+    backgroundColor: colors.inverseSurface,
     borderRadius: 8,
     padding: 18,
   },
@@ -155,22 +171,28 @@ const styles = StyleSheet.create({
   },
   summaryIcon: {
     alignItems: "center",
-    backgroundColor: "#0071E3",
+    backgroundColor: colors.primary,
     borderRadius: 26,
     height: 52,
     justifyContent: "center",
     width: 52,
   },
   summaryEyebrow: {
-    color: "#B8C2D1",
+    color: colors.inverseOnSurfaceVariant,
     fontSize: 13,
-    fontWeight: "700",
+    fontFamily: fonts.bold,
   },
   caloriesTotal: {
-    color: "#FFFFFF",
+    color: colors.onPrimary,
     fontSize: 34,
-    fontWeight: "900",
+    fontFamily: fonts.bold,
     marginTop: 2,
+  },
+  estimateNote: {
+    color: colors.warningOnDark,
+    fontFamily: fonts.regular, fontSize: 13,
+    lineHeight: 18,
+    marginTop: 14,
   },
   macroGrid: {
     flexDirection: "row",
@@ -181,34 +203,33 @@ const styles = StyleSheet.create({
     marginTop: 22,
   },
   inputLabel: {
-    color: "#111827",
+    color: colors.onSurface,
     fontSize: 16,
-    fontWeight: "800",
+    fontFamily: fonts.bold,
     marginBottom: 10,
   },
   noteCard: {
-    backgroundColor: "#FFFFFF",
-    borderColor: "#E5E7EB",
+    backgroundColor: colors.surface,
+    borderColor: colors.outlineVariant,
     borderRadius: 8,
     borderWidth: 1,
     marginTop: 20,
     padding: 14,
   },
   noteLabel: {
-    color: "#6B7280",
+    color: colors.onSurfaceVariant,
     fontSize: 12,
-    fontWeight: "800",
+    fontFamily: fonts.bold,
     marginBottom: 4,
-    textTransform: "uppercase",
   },
   noteText: {
-    color: "#111827",
-    fontSize: 15,
+    color: colors.onSurface,
+    fontFamily: fonts.regular, fontSize: 15,
     lineHeight: 21,
   },
   saveButton: {
     alignItems: "center",
-    backgroundColor: "#0071E3",
+    backgroundColor: colors.primary,
     borderRadius: 8,
     flexDirection: "row",
     gap: 8,
@@ -216,9 +237,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 24,
   },
+  saveButtonBusy: {
+    opacity: 0.8,
+  },
   saveButtonText: {
-    color: "#FFFFFF",
+    color: colors.onPrimary,
     fontSize: 16,
-    fontWeight: "900",
+    fontFamily: fonts.bold,
   },
 });

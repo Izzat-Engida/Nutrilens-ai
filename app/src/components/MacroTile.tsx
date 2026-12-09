@@ -1,5 +1,6 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { colors, fonts } from '@/theme'
 
 type MacroTileProps = {
   label: string;
@@ -25,14 +26,14 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   macroValue: {
-    color: "#FFFFFF",
+    color: colors.onPrimary,
     fontSize: 18,
-    fontWeight: "900",
+    fontFamily: fonts.bold,
   },
   macroLabel: {
-    color: "#B8C2D1",
+    color: colors.inverseOnSurfaceVariant,
     fontSize: 12,
-    fontWeight: "700",
+    fontFamily: fonts.bold,
     marginTop: 3,
   },
 });
