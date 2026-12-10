@@ -37,6 +37,8 @@ When a task says how to test, follow it. When it says nothing, cover the behavio
 - Error bodies: validation 400s are `{ "<field>": ["message"] }` (from `ValidationFailedException`), everything else is `{ "detail": "message" }` (from `HttpExceptionFilter`). Messages are shown to users, so write them as plain sentences.
 - Validation uses class-validator DTOs through the global `ValidationPipe` (`whitelist`, `transform`). For "may be left out but not null", use `@ValidateIf((_, v) => v !== undefined)` instead of `@IsOptional()`.
 - Database: TypeORM. SQLite (`better-sqlite3`) in development, PostgreSQL in production, chosen by `DB_TYPE`. No `synchronize`; migrations live in `src/database/migrations/<sqlite|postgres>/` and are generated with `npm run migration:generate -- src/database/migrations/sqlite/<Name>`. Use only column types both databases support.
+- Migrations are listed as classes in `src/database/migrations/sqlite/migrations.ts` (not found by glob, so tests running the .ts sources get them too): after generating one, change its import to `import type` and append the class there. Relations need an explicit `@JoinColumn({ name: 'user_id' })`, or TypeORM adds a second `userId` column.
+- Days: never `toISOString().slice(0, 10)`. Use `TimeZoneService.resolve()` + `today()` / `localDate()` from `src/time/` so a day is the user's local day.
 - Middleware: `RequestIdMiddleware` (X-Request-Id + one log line per request) and `TimeZoneMiddleware` (`X-Timezone` header → `req.clientTimeZone`, read with `@ClientTimeZone()`).
 - Use npm 11 or newer (`npx npm@11 install`): npm 10 crashes resolving this dependency tree. Install scripts are allow-listed in `package.json` (`allowScripts`).
 - NestJS Observe is not used.

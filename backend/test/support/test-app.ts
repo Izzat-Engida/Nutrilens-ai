@@ -6,6 +6,7 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { Mailer } from '../../src/mail/mailer.js';
+import { Clock } from '../../src/time/clock.js';
 
 /** Records emails instead of sending them, so tests can follow reset links. */
 export class FakeMailer extends Mailer {
@@ -23,13 +24,27 @@ export class FakeMailer extends Mailer {
   }
 }
 
+/** A clock tests can set; real time until `set()` is called. */
+export class FakeClock extends Clock {
+  private fixed: Date | null = null;
+  set(instant: Date | string) {
+    this.fixed = new Date(instant);
+  }
+  now() {
+    return this.fixed ? new Date(this.fixed) : new Date();
+  }
+}
+
 /**
  * The real app on a fresh in-memory database, with a cheap password hash
- * (the default costs ~0.3 s per hash) and a recording mailer.
+ * (the default costs ~0.3 s per hash), a recording mailer and a settable clock.
  */
 export const createTestApp = async () => {
   const mailer = new FakeMailer();
+  const clock = new FakeClock();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(Clock)
+    .useValue(clock)
     .overrideProvider(PasswordHasher)
     .useValue(new PasswordHasher({ logN: 10 }))
     .overrideProvider(Mailer)
@@ -40,7 +55,7 @@ export const createTestApp = async () => {
   );
   await app.init();
   const http: App = app.getHttpServer();
-  return { app, http, mailer };
+  return { app, http, mailer, clock };
 };
 
 let lastIp = 0;
