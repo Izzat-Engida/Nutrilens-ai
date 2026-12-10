@@ -14,6 +14,8 @@ import { createValidationPipe } from './common/pipes/validation.pipe.js';
 import { type Env, parseEnv } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
+import { MealsModule } from './meals/meals.module.js';
+import { NutritionModule } from './nutrition/nutrition.module.js';
 import { ProfileModule } from './profile/profile.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -49,6 +51,8 @@ import { UsersModule } from './users/users.module.js';
     UsersModule,
     AuthModule,
     ProfileModule,
+    MealsModule,
+    NutritionModule,
     // More feature modules are added phase by phase (docs/backend-plan.md §6).
   ],
   providers: [

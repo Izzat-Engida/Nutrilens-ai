@@ -1,0 +1,19 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { MealItem } from '../meals/meal-item.entity.js';
+import { Meal } from '../meals/meal.entity.js';
+import { Profile } from '../profile/profile.entity.js';
+import { TimeModule } from '../time/time.module.js';
+import { NutritionController } from './nutrition.controller.js';
+import { NutritionService } from './nutrition.service.js';
+
+/**
+ * Reads the meals and profile tables (registered here rather than importing
+ * those feature modules, which would couple them).
+ */
+@Module({
+  imports: [TypeOrmModule.forFeature([Meal, MealItem, Profile]), TimeModule],
+  controllers: [NutritionController],
+  providers: [NutritionService],
+})
+export class NutritionModule {}

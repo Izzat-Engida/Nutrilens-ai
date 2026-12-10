@@ -1,4 +1,4 @@
-import { isIsoDay, localDate } from './local-date.js';
+import { addDays, daysInRange, isIsoDay, localDate } from './local-date.js';
 
 describe('localDate', () => {
   it('uses the local day, not the UTC one', () => {
@@ -18,5 +18,19 @@ describe('isIsoDay', () => {
     expect(isIsoDay('2026-1-5')).toBe(false);
     expect(isIsoDay('2026-12-10T00:00')).toBe(false);
     expect(isIsoDay(20261210)).toBe(false);
+  });
+});
+
+describe('addDays / daysInRange', () => {
+  it('moves across months, years and leap days', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addDays('2028-03-01', -1)).toBe('2028-02-29');
+    expect(addDays('2026-12-10', -6)).toBe('2026-12-04');
+  });
+
+  it('counts both ends', () => {
+    expect(daysInRange('2026-12-10', '2026-12-10')).toBe(1);
+    expect(daysInRange('2026-12-04', '2026-12-10')).toBe(7);
+    expect(daysInRange('2026-12-10', '2026-12-09')).toBe(0);
   });
 });

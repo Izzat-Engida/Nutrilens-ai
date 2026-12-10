@@ -24,3 +24,16 @@ export const isIsoDay = (value: unknown): value is string => {
     date.getUTCDate() === d
   );
 };
+
+/** `day` moved by `days` calendar days (`2026-12-31` + 1 → `2027-01-01`). */
+export const addDays = (day: string, days: number): string => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+};
+
+/** Number of calendar days from `from` to `to`, counting both (same day → 1). */
+export const daysInRange = (from: string, to: string): number => {
+  const start = Date.parse(`${from}T00:00:00Z`);
+  const end = Date.parse(`${to}T00:00:00Z`);
+  return Math.round((end - start) / 86_400_000) + 1;
+};
