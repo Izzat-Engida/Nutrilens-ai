@@ -1,6 +1,6 @@
 import { View, Text,StyleSheet,TextInput,TouchableOpacity, KeyboardAvoidingView,Platform ,ScrollView} from 'react-native'
 import React,{useState} from 'react'
-import { Sparkles,Lock,Eye,EyeOff,Mail,ArrowRight } from "lucide-react-native";
+import { Lock,Eye,EyeOff,Mail,ArrowRight } from "lucide-react-native";
 import {useRouter} from "expo-router"
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLoginMutation } from '@/store/auth/authApi';
@@ -9,8 +9,11 @@ import { setCredentials } from '@/store/auth/authSlice';
 import { clearOnboarding } from '@/store/onboarding/onboardingSlice';
 import { useLazyGetProfileQuery } from '@/store/onboarding/profileApi';
 import { describeApiError, errorStatus } from '@/store/utils/errors';
-import { colors, elevation, fonts } from '@/theme'
+import { elevation, fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
+import Logo from '@/components/ui/Logo'
 const SignIN = () => {
+  const { colors } = useTheme()
+  const styles = useThemedStyles(createStyles)
   const router=useRouter()
   const [email,setEmail]=useState("")
   const [password,setPassword]=useState("")
@@ -76,13 +79,11 @@ contentContainerStyle={{ flexGrow: 1 }}
 >
       
        <View style={styles.brandRow}>
-          <View style={styles.logoCircle}>
-            <Sparkles size={20} color={colors.onPrimary} />
-          </View>
+          <Logo size={48} />
           <Text style={styles.brandText}>NutriLens</Text>
         </View>
         <View >
-        <Text style={{ fontSize: 32, lineHeight: 40, fontFamily: fonts.bold, color: colors.onSurface }}>Welcome back</Text>
+        <Text style={{ fontSize: 32, lineHeight: 40, fontFamily: fonts.displayBold, color: colors.onSurface }}>Welcome back</Text>
         <Text style={{fontFamily: fonts.regular, fontSize:18,color:colors.onSurfaceVariant}}>Sign in to continue your health journey</Text>
          <View style={{ marginTop: 30 }}>
           <Text style={styles.label}>Email</Text>
@@ -150,10 +151,10 @@ contentContainerStyle={{ flexGrow: 1 }}
 
 export default SignIN
 
-const styles=StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: 'transparent',
     padding: 16,
   
   },
@@ -173,7 +174,7 @@ const styles=StyleSheet.create({
   },
   brandText: {
     fontSize: 20,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.displayBold,
     color: colors.onSurface,
   },
   label: {

@@ -8,7 +8,7 @@ import { formatClock } from '@/store/utils/dates'
 import { metaForMealType } from '@/components/mealTypeMeta'
 import Card from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
-import { colors, fonts, spacing } from '@/theme'
+import { fonts, spacing, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 
 const MAX_ROWS = 5
 
@@ -19,6 +19,8 @@ const mealTitle = (meal: Meal) => {
 }
 
 const TodayMeals = ({ meals }: { meals: Meal[] }) => {
+  const { colors } = useTheme()
+  const styles = useThemedStyles(createStyles)
   const router = useRouter()
   const sorted = [...meals].sort((a, b) => b.consumed_at.localeCompare(a.consumed_at)).slice(0, MAX_ROWS)
 
@@ -29,7 +31,7 @@ const TodayMeals = ({ meals }: { meals: Meal[] }) => {
           Today's meals
         </Text>
         {meals.length > 0 && (
-          <Pressable accessibilityRole="button" hitSlop={12} onPress={() => router.push('/pages/Meals')}>
+          <Pressable accessibilityRole="button" hitSlop={12} onPress={() => router.push('/pages/Meals')} style={styles.linkHit}>
             <Text style={styles.link}>See all</Text>
           </Pressable>
         )}
@@ -79,10 +81,9 @@ const TodayMeals = ({ meals }: { meals: Meal[] }) => {
 
 export default TodayMeals
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   section: {
-    marginHorizontal: spacing.xl,
-    marginTop: spacing.xxxl,
+    marginTop: spacing.md,
   },
   header: {
     alignItems: 'center',
@@ -92,9 +93,13 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.onSurface,
-    fontFamily: fonts.semibold,
+    fontFamily: fonts.display,
     fontSize: 20,
     lineHeight: 28,
+  },
+  linkHit: {
+    justifyContent: 'center',
+    minHeight: 44,
   },
   link: {
     color: colors.primary,
@@ -102,6 +107,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   listCard: {
+    paddingHorizontal: spacing.xl,
     paddingVertical: spacing.xs,
   },
   row: {

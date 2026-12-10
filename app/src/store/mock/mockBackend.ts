@@ -18,7 +18,8 @@ import type { DailyNutrition, FoodAnalysis, Meal, MealItem, Recommendation, Weig
 import type { ProfileData } from '../onboarding/profileApi';
 import { FOODS } from '../utils/foodNutrition';
 
-const STORAGE_KEY = 'nutrilens.mockdb.v1';
+// Bump the version when the demo seed changes so existing installs pick it up.
+const STORAGE_KEY = 'nutrilens.mockdb.v4';
 const LATENCY_MS = 350;
 
 type MockUser = { id: number; email: string; first_name: string; last_name: string; password: string };
@@ -160,7 +161,41 @@ const DEMO_DAYS: { type: Meal['meal_type']; hour: number; items: [string, number
     { type: 'lunch', hour: 13, items: [['Kitfo', 150], ['Ayib', 60], ['Gomen', 80]] },
     { type: 'dinner', hour: 19, items: [['Misir wot', 150], ['Injera', 150]] },
   ],
+  [
+    { type: 'breakfast', hour: 8, items: [['Yogurt', 150], ['Banana', 120]] },
+    { type: 'lunch', hour: 13, items: [['Grilled chicken', 150], ['Rice', 180], ['Salad', 120]] },
+    { type: 'snack', hour: 16, items: [['Sambusa', 80]] },
+    { type: 'dinner', hour: 20, items: [['Shiro wot', 180], ['Injera', 150]] },
+  ],
+  [
+    { type: 'breakfast', hour: 9, items: [['Pancakes', 150]] },
+    { type: 'lunch', hour: 14, items: [['Pizza', 250], ['Soft drink', 330]] },
+    { type: 'snack', hour: 17, items: [['Cake', 90]] },
+    { type: 'dinner', hour: 20, items: [['Tibs', 200], ['Injera', 150]] },
+  ],
+  [
+    { type: 'breakfast', hour: 7, items: [['Boiled egg', 100], ['Dabo', 60]] },
+    { type: 'lunch', hour: 12, items: [['Injera', 150], ['Atkilt wot', 150], ['Misir wot', 120]] },
+    { type: 'snack', hour: 16, items: [['Mango', 200]] },
+    { type: 'dinner', hour: 19, items: [['Fish', 160], ['Salad', 120]] },
+  ],
+  [
+    { type: 'breakfast', hour: 8, items: [['Ful', 220], ['Bread', 60]] },
+    { type: 'lunch', hour: 13, items: [['Sandwich', 200]] },
+    { type: 'dinner', hour: 19, items: [['Doro wot', 180], ['Injera', 150], ['Ayib', 50]] },
+  ],
 ];
+
+/** Today's demo meals (breakfast, lunch, a snack). */
+const DEMO_TODAY: { type: Meal['meal_type']; hour: number; items: [string, number][] }[] = [
+  { type: 'breakfast', hour: 8, items: [['Firfir', 200]] },
+  { type: 'lunch', hour: 13, items: [['Injera', 150], ['Shiro wot', 180], ['Gomen', 80]] },
+  { type: 'snack', hour: 16, items: [['Banana', 120]] },
+];
+
+/** Past days left empty, so "days logged" and streaks look realistic. */
+const SKIPPED_DAYS = new Set([11, 19, 26]);
+const SEED_DAYS = 30;
 
 const seed = (): MockDb => {
   const db: MockDb = { nextId: 1000, users: [], profiles: {}, meals: {}, weights: {}, recommendations: {}, analyses: {} };
@@ -178,29 +213,69 @@ const seed = (): MockDb => {
     unit_system: 'metric',
   };
 
-  // Six past days of meals (today starts empty so logging can be tried).
-  db.meals[userId] = DEMO_DAYS.flatMap((day, index) =>
-    day.map((meal) => {
-      const at = daysAgoDate(index + 1, meal.hour).toISOString();
-      return {
-        id: db.nextId++,
-        meal_type: meal.type,
-        consumed_at: at,
-        notes: '',
-        items: meal.items.map(([name, grams]) => ({ id: db.nextId++, ...itemFor(name, grams) })),
-        created_at: at,
-        updated_at: at,
-      };
-    }),
+  // A month of history, plus whatever of today's meals have already "happened".
+  const toMeal = (meal: (typeof DEMO_TODAY)[number], daysBack: number): Meal => {
+    const at = daysAgoDate(daysBack, meal.hour).toISOString();
+    return {
+      id: db.nextId++,
+      meal_type: meal.type,
+      consumed_at: at,
+      notes: '',
+      items: meal.items.map(([name, grams]) => ({ id: db.nextId++, ...itemFor(name, grams) })),
+      created_at: at,
+      updated_at: at,
+    };
+  };
+  const currentHour = new Date().getHours();
+  const past = Array.from({ length: SEED_DAYS - 1 }, (_, i) => i + 1)
+    .filter((daysBack) => !SKIPPED_DAYS.has(daysBack))
+    .flatMap((daysBack) => DEMO_DAYS[(daysBack - 1) % DEMO_DAYS.length].map((meal) => toMeal(meal, daysBack)));
+  // Today's demo meals are always present so the UI is full; early in the day their times are pulled earlier.
+  const today = DEMO_TODAY.map((meal, i) =>
+    toMeal({ ...meal, hour: Math.min(meal.hour, Math.max(0, currentHour - (DEMO_TODAY.length - 1 - i))) }, 0),
   );
+  db.meals[userId] = [...past, ...today];
 
-  const weights = [70.2, 69.9, 69.6, 69.5, 69.1, 68.8, 68.4];
+  // A weigh-in every three days, drifting down towards the target.
+  const weights = [70.6, 70.5, 70.1, 69.9, 69.8, 69.4, 69.3, 69.0, 68.7, 68.4];
   db.weights[userId] = weights.map((weight, index) => {
-    const date = daysAgoDate((weights.length - 1 - index) * 5).toISOString();
+    const date = daysAgoDate((weights.length - 1 - index) * 3).toISOString();
     return { id: db.nextId++, weight_kg: weight, date: dayOf(date), created_at: date };
   });
 
-  db.recommendations[userId] = [];
+  const tipAt = (hoursAgo: number) => new Date(Date.now() - hoursAgo * 3600 * 1000).toISOString();
+  db.recommendations[userId] = [
+    {
+      id: db.nextId++,
+      type: 'macro_balance',
+      title: 'Protein is running low today',
+      message: 'You have about 50 g of protein left. A portion of tibs or a side of ayib at dinner would cover most of it.',
+      priority: 'high',
+      is_read: false,
+      created_at: tipAt(2),
+      expires_at: null,
+    },
+    {
+      id: db.nextId++,
+      type: 'meal_pattern',
+      title: 'Lunch is your biggest meal',
+      message: 'Over the last month lunch made up about 40% of your calories and snacks only 3%. A small planned afternoon snack can keep you from arriving at dinner very hungry.',
+      priority: 'medium',
+      is_read: false,
+      created_at: tipAt(20),
+      expires_at: null,
+    },
+    {
+      id: db.nextId++,
+      type: 'progress',
+      title: 'Steady progress',
+      message: "You're down 2.2 kg this month, right in line with a steady pace towards 62 kg.",
+      priority: 'low',
+      is_read: true,
+      created_at: tipAt(70),
+      expires_at: null,
+    },
+  ];
   db.analyses[userId] = [];
   return db;
 };
@@ -412,7 +487,13 @@ const route = (db: MockDb, req: Request): { result: Result; changed: boolean } =
     return read(ok(dailyFor(db, userId, params.date ?? dayOf(now()))));
   }
   if (method === 'GET' && path === '/api/nutrition/history/') {
-    const days = Array.from({ length: 7 }, (_, index) => dayOf(daysAgoDate(index).toISOString()));
+    // Oldest first. Honours from/to (YYYY-MM-DD), defaulting to the last 7 days; capped at 90.
+    const to = params.to ?? dayOf(now());
+    const from = params.from ?? dayOf(daysAgoDate(6).toISOString());
+    const days: string[] = [];
+    for (let cursor = new Date(`${from}T12:00:00`); dayOf(cursor.toISOString()) <= to && days.length < 90; cursor.setDate(cursor.getDate() + 1)) {
+      days.push(dayOf(cursor.toISOString()));
+    }
     return read(ok(days.map((day) => dailyFor(db, userId, day))));
   }
 

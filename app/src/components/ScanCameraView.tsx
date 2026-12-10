@@ -14,7 +14,7 @@ import {
 import { BarcodeScanningResult, CameraView, useCameraPermissions } from "expo-camera";
 import { Camera, ScanLine, X, Zap, ZapOff } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors, radius, fonts } from '@/theme'
+import { radius, fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 
 const SCREEN_HEIGHT = Dimensions.get("window").height;
 const SHEET_SNAP_HALF = 0.5;
@@ -46,6 +46,8 @@ const ScanCameraView = ({
   onBarcodeScanned,
   onResetPreview,
 }: ScanCameraViewProps) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const cameraRef = useRef<CameraView>(null);
   const insets = useSafeAreaInsets();
   const shimmer = useRef(new Animated.Value(0.35)).current;
@@ -209,7 +211,7 @@ const ScanCameraView = ({
 
         <View style={[styles.topOverlay, { top: insets.top + 12 }]}>
           <View style={styles.titlePill}>
-            <ScanLine size={16} color={colors.onPrimary} />
+            <ScanLine size={16} color={colors.onCamera} />
             <Text style={styles.titlePillText}>Scan meal</Text>
           </View>
 
@@ -222,7 +224,7 @@ const ScanCameraView = ({
             }}
             style={styles.glassButton}
           >
-            <X size={20} color={colors.onPrimary} />
+            <X size={20} color={colors.onCamera} />
           </TouchableOpacity>
           )}
         </View>
@@ -308,9 +310,9 @@ const ScanCameraView = ({
           style={styles.secondaryControl}
         >
           {flashEnabled ? (
-            <Zap size={22} color={colors.onPrimary} />
+            <Zap size={22} color={colors.onCamera} />
           ) : (
-            <ZapOff size={22} color={colors.onPrimary} />
+            <ZapOff size={22} color={colors.onCamera} />
           )}
         </TouchableOpacity>
       </View>
@@ -322,14 +324,14 @@ const ScanCameraView = ({
 
 export default ScanCameraView;
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   cameraScreen: {
     flex: 1,
     backgroundColor: colors.camera,
   },
   permissionState: {
     alignItems: "center",
-    backgroundColor: colors.background,
+    backgroundColor: 'transparent',
     flex: 1,
     justifyContent: "center",
     paddingHorizontal: 28,
@@ -337,7 +339,7 @@ const styles = StyleSheet.create({
   permissionTitle: {
     color: colors.onSurface,
     fontSize: 24,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.displayBold,
     textAlign: "center",
   },
   permissionCopy: {
@@ -390,7 +392,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   titlePillText: {
-    color: colors.onPrimary,
+    color: colors.onCamera,
     fontSize: 14,
     fontFamily: fonts.bold,
   },
@@ -415,7 +417,7 @@ const styles = StyleSheet.create({
     top: "21%",
   },
   corner: {
-    borderColor: colors.onPrimary,
+    borderColor: colors.onCamera,
     height: 48,
     position: "absolute",
     width: 48,
@@ -455,9 +457,9 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   guideTitle: {
-    color: colors.onPrimary,
+    color: colors.onCamera,
     fontSize: 20,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.displayBold,
     textAlign: "center",
   },
   guideText: {
@@ -497,7 +499,7 @@ const styles = StyleSheet.create({
   analysisTitle: {
     color: colors.onSurface,
     fontSize: 22,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.displayBold,
   },
   analysisCopy: {
     color: colors.onSurfaceVariant,
@@ -587,8 +589,8 @@ const styles = StyleSheet.create({
   },
   shutterInner: {
     alignItems: "center",
-    backgroundColor: colors.surface,
-    borderColor: colors.onPrimary,
+    backgroundColor: colors.onCamera,
+    borderColor: colors.onCamera,
     borderRadius: 34,
     borderWidth: 3,
     height: 68,

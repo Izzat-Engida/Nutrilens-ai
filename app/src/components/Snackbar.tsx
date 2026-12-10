@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View } from "react-native";
-import { colors, elevation, fonts } from '@/theme'
+import { elevation, fonts, useThemedStyles, type ThemeColors } from '@/theme'
 
 type SnackbarProps = {
   message: string | null;
@@ -22,6 +22,7 @@ const Snackbar = ({
   tone = "default",
   durationMs = 4000,
 }: SnackbarProps) => {
+  const styles = useThemedStyles(createStyles);
   const opacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -63,7 +64,7 @@ const Snackbar = ({
 
 export default Snackbar;
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   wrapper: {
     left: 16,
     position: "absolute",
@@ -84,7 +85,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.errorStrong,
   },
   message: {
-    color: colors.onPrimary,
+    color: colors.inverseOnSurface,
     flex: 1,
     fontFamily: fonts.regular, fontSize: 14,
     lineHeight: 20,

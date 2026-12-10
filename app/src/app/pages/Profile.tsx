@@ -8,10 +8,17 @@ import { useGetProfileQuery, useUpdateProfileMutation, type ProfileData } from '
 import { useUpdateAccountMutation } from '@/store/auth/authApi';
 import { clearOnboarding } from '@/store/onboarding/onboardingSlice';
 import { toNumber } from '@/store/utils/nutritionEstimate';
+import { ChevronLeft, LogOut, Ruler, Target, UserRound, type LucideIcon } from 'lucide-react-native';
+import { useGetDailyNutritionQuery } from '@/store/nutrition/nutritionApi';
+import { userInitials } from '@/store/utils/dates';
 import TextField from '@/components/ui/TextField';
+import Card from '@/components/ui/Card';
+import Reveal from '@/components/ui/Reveal';
+import PressableScale from '@/components/ui/PressableScale';
 import Button from '@/components/ui/Button';
 import Snackbar from '@/components/Snackbar';
-import { colors, fonts, radius, spacing } from '@/theme';
+import { fonts, radius, spacing, useTheme, useThemedStyles, type ThemeColors } from '@/theme';
+import { useFloatingNavInset } from '@/components/FloatingTabBar';
 
 type Option = { label: string; value: string };
 
@@ -35,7 +42,9 @@ const PACES: Option[] = [
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const Choices = ({ label, options, value, onChange }: { label: string; options: Option[]; value: string; onChange: (v: string) => void }) => (
+const Choices = ({ label, options, value, onChange }: { label: string; options: Option[]; value: string; onChange: (v: string) => void }) => {
+  const styles = useThemedStyles(createStyles)
+  return (
   <View style={styles.choiceBlock}>
     <Text style={styles.fieldLabel}>{label}</Text>
     <View style={styles.chipRow} accessibilityRole="radiogroup" accessibilityLabel={label}>
@@ -56,9 +65,47 @@ const Choices = ({ label, options, value, onChange }: { label: string; options: 
       })}
     </View>
   </View>
-);
+  );
+};
+
+/** A titled card grouping related settings. */
+const Section = ({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: React.ReactNode }) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  return (
+    <Card style={styles.section}>
+      <View style={styles.sectionHeader}>
+        <View style={styles.sectionIcon}>
+          <Icon size={18} color={colors.onPrimaryContainer} />
+        </View>
+        <Text style={styles.sectionTitle} accessibilityRole="header">
+          {title}
+        </Text>
+      </View>
+      {children}
+    </Card>
+  );
+};
+
+const Stat = ({ value, label }: { value: string; label: string }) => {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View style={styles.stat} accessible accessibilityLabel={`${label}: ${value}`}>
+      <Text style={styles.statValue} numberOfLines={1}>
+        {value}
+      </Text>
+      <Text style={styles.statLabel} numberOfLines={1}>
+        {label}
+      </Text>
+    </View>
+  );
+};
 
 export default function Profile() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const { data: nutrition } = useGetDailyNutritionQuery();
+  const navInset = useFloatingNavInset();
   const router = useRouter();
   const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.auth.user);
@@ -139,39 +186,95 @@ export default function Profile() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Text style={styles.title}>Profile</Text>
-          <Text style={styles.subtitle}>Your details and goals. Changing your goals updates your daily targets.</Text>
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: navInset }]} keyboardShouldPersistTaps="handled">
+          <Reveal index={0} style={styles.topBar}>
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              onPress={() => (router.canGoBack() ? router.back() : router.navigate('/pages/Home'))}
+              style={styles.back}
+            >
+              <ChevronLeft size={24} color={colors.onSurface} />
+            </PressableScale>
+            <Text style={styles.title} accessibilityRole="header">
+              Profile
+            </Text>
+          </Reveal>
 
-          <Text style={styles.sectionTitle}>Your details</Text>
-          <TextField label="Full name" value={name} onChangeText={setName} error={errors.name} autoComplete="name" />
-          <TextField
-            label="Email"
-            value={email}
-            onChangeText={setEmail}
-            error={errors.email}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoComplete="email"
-          />
+          <Reveal index={1}>
+            <Card style={styles.hero}>
+              <View style={styles.identity}>
+                <View style={styles.avatar}>
+                  <Text style={styles.avatarText}>{userInitials(user?.first_name, user?.last_name, user?.email)}</Text>
+                </View>
+                <View style={styles.identityText}>
+                  <Text style={styles.heroName} numberOfLines={1}>
+                    {name || 'Your name'}
+                  </Text>
+                  <Text style={styles.heroEmail} numberOfLines={1}>
+                    {email}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.stats}>
+                <Stat value={nutrition?.calorie_goal ? `${Math.round(toNumber(nutrition.calorie_goal)).toLocaleString()}` : '–'} label="kcal / day" />
+                <View style={styles.statDivider} />
+                <Stat value={profile?.weight_kg ? `${toNumber(profile.weight_kg).toFixed(1)}` : '–'} label="kg now" />
+                <View style={styles.statDivider} />
+                <Stat value={profile?.target_weight_kg ? `${toNumber(profile.target_weight_kg).toFixed(1)}` : '–'} label="kg target" />
+              </View>
+            </Card>
+          </Reveal>
 
-          <Text style={styles.sectionTitle}>Body</Text>
-          <View style={styles.row}>
-            <View style={styles.half}>
-              <TextField label="Weight (kg)" value={weight} onChangeText={setWeight} error={errors.weight} keyboardType="decimal-pad" />
-            </View>
-            <View style={styles.half}>
-              <TextField label="Target (kg)" value={targetWeight} onChangeText={setTargetWeight} error={errors.target} keyboardType="decimal-pad" />
-            </View>
-          </View>
+          <Reveal index={2}>
+            <Section icon={UserRound} title="Your details">
+              <TextField label="Full name" value={name} onChangeText={setName} error={errors.name} autoComplete="name" />
+              <TextField
+                label="Email"
+                value={email}
+                onChangeText={setEmail}
+                error={errors.email}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+              />
+            </Section>
+          </Reveal>
 
-          <Text style={styles.sectionTitle}>Goals</Text>
-          <Choices label="Goal" options={GOALS} value={goal} onChange={setGoal} />
-          <Choices label="Activity" options={ACTIVITY} value={activity} onChange={setActivity} />
-          {goal !== 'maintain_weight' && <Choices label="Pace" options={PACES} value={pace} onChange={setPace} />}
+          <Reveal index={3}>
+            <Section icon={Ruler} title="Body">
+              <View style={styles.row}>
+                <View style={styles.half}>
+                  <TextField label="Weight (kg)" value={weight} onChangeText={setWeight} error={errors.weight} keyboardType="decimal-pad" />
+                </View>
+                <View style={styles.half}>
+                  <TextField label="Target (kg)" value={targetWeight} onChangeText={setTargetWeight} error={errors.target} keyboardType="decimal-pad" />
+                </View>
+              </View>
+            </Section>
+          </Reveal>
 
-          <Button label="Save changes" loadingLabel="Saving…" loading={saving} onPress={() => void save()} size="lg" style={styles.save} />
-          <Button label="Log out" variant="danger" onPress={signOut} style={styles.logout} />
+          <Reveal index={4}>
+            <Section icon={Target} title="Goals">
+              <Text style={styles.sectionHint}>Changing these updates your daily calorie and macro targets.</Text>
+              <Choices label="Goal" options={GOALS} value={goal} onChange={setGoal} />
+              <Choices label="Activity" options={ACTIVITY} value={activity} onChange={setActivity} />
+              {goal !== 'maintain_weight' && <Choices label="Pace" options={PACES} value={pace} onChange={setPace} />}
+            </Section>
+          </Reveal>
+
+          <Reveal index={5}>
+            <Button label="Save changes" loadingLabel="Saving…" loading={saving} onPress={() => void save()} size="lg" />
+          </Reveal>
+
+          <Reveal index={6}>
+            <Card onPress={signOut} accessibilityLabel="Log out" style={styles.logoutCard}>
+              <View style={styles.logoutRow}>
+                <LogOut size={20} color={colors.error} />
+                <Text style={styles.logoutText}>Log out</Text>
+              </View>
+            </Card>
+          </Reveal>
         </ScrollView>
         <Snackbar message={snack?.message ?? null} tone={snack?.tone} onDismiss={dismissSnack} />
       </KeyboardAvoidingView>
@@ -179,30 +282,76 @@ export default function Profile() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: 'transparent' },
   fill: { flex: 1 },
-  content: { padding: spacing.xxl, paddingBottom: spacing.xxxl },
-  title: { color: colors.onSurface, fontFamily: fonts.bold, fontSize: 28, lineHeight: 36 },
-  subtitle: { color: colors.onSurfaceVariant, fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, marginTop: spacing.xs },
-  sectionTitle: { color: colors.onSurface, fontFamily: fonts.semibold, fontSize: 18, lineHeight: 26, marginTop: spacing.xxxl },
+  content: { gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+  topBar: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, marginBottom: spacing.xs },
+  back: {
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderColor: colors.cardBorder,
+    borderRadius: 24,
+    borderWidth: 1,
+    height: 48,
+    justifyContent: 'center',
+    width: 48,
+  },
+  title: { color: colors.onSurface, fontFamily: fonts.displayBold, fontSize: 28, lineHeight: 36 },
+  hero: { gap: spacing.xl },
+  identity: { alignItems: 'center', flexDirection: 'row', gap: spacing.lg },
+  avatar: {
+    alignItems: 'center',
+    backgroundColor: colors.primary,
+    borderRadius: 32,
+    height: 64,
+    justifyContent: 'center',
+    width: 64,
+  },
+  avatarText: { color: colors.onPrimary, fontFamily: fonts.displayBold, fontSize: 22 },
+  identityText: { flex: 1, minWidth: 0 },
+  heroName: { color: colors.onSurface, fontFamily: fonts.displayBold, fontSize: 22, lineHeight: 28 },
+  heroEmail: { color: colors.onSurfaceVariant, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, marginTop: 2 },
+  stats: {
+    backgroundColor: colors.surfaceVariant,
+    borderRadius: radius.lg,
+    flexDirection: 'row',
+    paddingVertical: spacing.md,
+  },
+  stat: { alignItems: 'center', flex: 1, minWidth: 0, paddingHorizontal: spacing.xs },
+  statValue: { color: colors.onSurface, fontFamily: fonts.displayBold, fontSize: 20, fontVariant: ['tabular-nums'], lineHeight: 26 },
+  statLabel: { color: colors.onSurfaceVariant, fontFamily: fonts.medium, fontSize: 12, lineHeight: 16, marginTop: 2 },
+  statDivider: { backgroundColor: colors.outlineVariant, marginVertical: spacing.xs, width: 1 },
+  section: { gap: spacing.xs },
+  sectionHeader: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, marginBottom: spacing.sm },
+  sectionIcon: {
+    alignItems: 'center',
+    backgroundColor: colors.primaryContainer,
+    borderRadius: 18,
+    height: 36,
+    justifyContent: 'center',
+    width: 36,
+  },
+  sectionTitle: { color: colors.onSurface, fontFamily: fonts.display, fontSize: 18, lineHeight: 24 },
+  sectionHint: { color: colors.onSurfaceVariant, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },
   row: { flexDirection: 'row', gap: spacing.md },
   half: { flex: 1 },
   choiceBlock: { marginTop: spacing.lg },
   fieldLabel: { color: colors.onSurface, fontFamily: fonts.semibold, fontSize: 14, marginBottom: spacing.sm },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
-    backgroundColor: colors.surface,
-    borderColor: colors.outline,
-    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceVariant,
+    borderColor: colors.surfaceVariant,
+    borderRadius: radius.full,
     borderWidth: 1,
     justifyContent: 'center',
-    minHeight: 40,
-    paddingHorizontal: 14,
+    minHeight: 44,
+    paddingHorizontal: spacing.lg,
   },
   chipSelected: { backgroundColor: colors.primaryContainer, borderColor: colors.primary },
   chipText: { color: colors.onSurface, fontFamily: fonts.medium, fontSize: 14 },
   chipTextSelected: { color: colors.onPrimaryContainer, fontFamily: fonts.semibold },
-  save: { marginTop: spacing.xxxl },
-  logout: { marginTop: spacing.md },
+  logoutCard: { paddingVertical: spacing.lg },
+  logoutRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, justifyContent: 'center' },
+  logoutText: { color: colors.error, fontFamily: fonts.semibold, fontSize: 16 },
 });

@@ -1,7 +1,7 @@
-import { View, Text, StyleSheet, Dimensions, TouchableOpacity, ScrollView } from 'react-native'
+import { View, Text, StyleSheet, ScrollView } from 'react-native'
 import { SafeAreaView } from "react-native-safe-area-context";
-import { type ReactNode, useState, useRef } from 'react'
-import { Carousel, type CarouselRef } from "react-native-reanimated-carousel"
+import { type ReactNode, useEffect, useState } from 'react'
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 import { ArrowRight, ChevronLeft } from "lucide-react-native"
 import GoalCard from '@/components/GoalCard'
 import AboutYou from '@/components/AboutYou'
@@ -13,7 +13,9 @@ import { RootState } from '@/store';
 import { useCreateProfileMutation } from '@/store/onboarding/profileApi';
 import { clearOnboarding } from '@/store/onboarding/onboardingSlice';
 import type { OnboardingState } from '@/store/onboarding/onboardingSlice';
-import { colors, fonts } from '@/theme'
+import Button from '@/components/ui/Button'
+import PressableScale from '@/components/ui/PressableScale'
+import { fonts, radius, spacing, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 
 const requiredOnboardingFields = [
   ['goal', 'a goal'],
@@ -75,14 +77,32 @@ interface slide{
     }
   ]
 
-const { width, height } = Dimensions.get('window')
-const carouselHeight = Math.min(640, Math.max(360, height - 205))
+const easeOut = Easing.bezier(0.22, 1, 0.36, 1)
 
 const Goals = () => {
+  const { colors } = useTheme()
+  const styles = useThemedStyles(createStyles)
   const router=useRouter()
   const dispatch = useDispatch()
+  const reduceMotion = useReducedMotion()
   const [activeIndex,setActiveIndex]=useState(0)
-  const carouselRef=useRef<CarouselRef>(null)
+  // Steps stay mounted (they keep their own answers); the visible one slides in.
+  const offset = useSharedValue(0)
+  const opacity = useSharedValue(1)
+  const progress = useSharedValue(1 / slides.length)
+  const [direction, setDirection] = useState<1 | -1>(1)
+
+  useEffect(() => {
+    progress.set(reduceMotion ? (activeIndex + 1) / slides.length : withTiming((activeIndex + 1) / slides.length, { duration: 420, easing: easeOut }))
+    if (reduceMotion) return
+    offset.set(direction * 28)
+    opacity.set(0)
+    offset.set(withTiming(0, { duration: 380, easing: easeOut }))
+    opacity.set(withTiming(1, { duration: 300 }))
+  }, [activeIndex, direction, offset, opacity, progress, reduceMotion])
+
+  const stepStyle = useAnimatedStyle(() => ({ opacity: opacity.get(), transform: [{ translateX: offset.get() }] }))
+  const barStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.get() }] }))
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   
   const onboarding = useSelector( 
@@ -100,7 +120,8 @@ const Goals = () => {
     }
     if(activeIndex<slides.length-1){
         setErrorMessage(null)
-        carouselRef.current?.next()
+        setDirection(1)
+        setActiveIndex(activeIndex + 1)
         return;
     }
     if (!isCompleteOnboarding(onboarding)) {
@@ -135,75 +156,60 @@ const Goals = () => {
   const handlePrev=()=>{
     setErrorMessage(null)
     if(activeIndex>0 && activeIndex<slides.length){
-        carouselRef.current?.prev()
+        setDirection(-1)
+        setActiveIndex(activeIndex - 1)
     }
   }
+  const step = slides[activeIndex]
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.topBar}>
-        <TouchableOpacity
+        <PressableScale
           style={[styles.backButton, activeIndex === 0 && styles.backButtonHidden]}
           accessibilityLabel="Previous step"
           accessibilityRole="button"
           onPress={handlePrev}
           disabled={activeIndex === 0}
-          activeOpacity={0.75}
         >
-          <ChevronLeft size={24} color={colors.onSurfaceVariant} />
-        </TouchableOpacity>
-
-        <View style={styles.lineContainer}>
-          {slides.map((_,index)=>(
-            <View
-              key={index}
-              style={[
-                styles.line,
-                {
-                  backgroundColor:index===activeIndex? colors.primary:colors.outline,
-                  flex:index===activeIndex? 1.45:1,
-                }
-              ]}
-            />
-          ))}
-        </View>
-
-        <Text style={styles.stepText}>{activeIndex + 1}/{slides.length}</Text>
+          <ChevronLeft size={24} color={colors.onSurface} />
+        </PressableScale>
+        <Text style={styles.stepText}>
+          Step {activeIndex + 1} of {slides.length}
+        </Text>
+        <View style={styles.backButtonSpacer} />
+      </View>
+      <View style={styles.track} accessibilityRole="progressbar" accessibilityLabel={`Step ${activeIndex + 1} of ${slides.length}`}>
+        <Animated.View style={[styles.trackFill, barStyle]} />
       </View>
 
-    <Carousel
-      ref={carouselRef}
-      style={{ width, height: carouselHeight }}
-      data={slides}
-      loop={false}
-      onSnapToItem={(index) => setActiveIndex(index)}
-      // Steps advance only through Continue, so each one is answered.
-      scrollEnabled={false}
-      layout={{ type: "parallax", scale: 0.9, offset: 50 }}
-      renderItem={({item})=>(
-        <ScrollView
-          style={[styles.slide, { height: carouselHeight }]}
-          contentContainerStyle={styles.slideContent}
-          showsVerticalScrollIndicator={false}
-          nestedScrollEnabled
-        >
-          <View style={styles.header}>
-            <Text style={styles.heading}>{item.title}</Text>
-            <Text style={styles.subheading}>{item.description}</Text>
-          </View>
-          <View style={styles.componentWrapper}>
+      <Animated.View style={[styles.stepArea, stepStyle]}>
+        <View style={styles.header}>
+          <Text style={styles.heading} accessibilityRole="header">{step.title}</Text>
+          <Text style={styles.subheading}>{step.description}</Text>
+        </View>
+        {slides.map((item, index) => (
+          <ScrollView
+            key={item.id}
+            style={[styles.slide, index !== activeIndex && styles.hidden]}
+            contentContainerStyle={styles.slideContent}
+            showsVerticalScrollIndicator={false}
+            nestedScrollEnabled
+          >
             {item.component}
-          </View>
-        </ScrollView>
-      )}
-      />
+          </ScrollView>
+        ))}
+      </Animated.View>
+
       <View style={styles.buttonWrapper}>
-        {errorMessage && <Text style={styles.errorText}>{errorMessage}</Text>}
-        <TouchableOpacity style={styles.button} onPress={handleNext} disabled={isLoading}>
-            <Text style={styles.buttonText}>
-              {activeIndex === slides.length - 1 ? 'Get Started' : 'Continue'}
-                </Text>
-              <ArrowRight size={20} color={colors.onPrimary} />
-        </TouchableOpacity>
+        {errorMessage && <Text style={styles.errorText} accessibilityLiveRegion="polite">{errorMessage}</Text>}
+        <Button
+          label={activeIndex === slides.length - 1 ? 'Create my plan' : 'Continue'}
+          size="lg"
+          loading={isLoading}
+          loadingLabel="Building your plan…"
+          trailingIcon={<ArrowRight size={20} color={colors.onPrimary} />}
+          onPress={() => void handleNext()}
+        />
       </View>
     </SafeAreaView>
   )
@@ -211,96 +217,38 @@ const Goals = () => {
 
 export default Goals
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    paddingTop: 16,
-  },
-  topBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    marginBottom: 22,
-  },
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: 'transparent', paddingTop: spacing.sm },
+  topBar: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.lg },
   backButton: {
-    width: 48,
-    height: 48,
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderColor: colors.cardBorder,
     borderRadius: 24,
-    backgroundColor: colors.primaryContainer,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  backButtonHidden: {
-    opacity: 0,
-  },
-  stepText: {
+    borderWidth: 1,
+    height: 48,
+    justifyContent: 'center',
     width: 48,
-    fontSize: 13,
-    fontFamily: fonts.bold,
-    color: colors.onSurfaceVariant,
-    textAlign: "right",
   },
-  lineContainer:{
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginHorizontal: 14,
-  },
-  line:{
+  backButtonHidden: { opacity: 0 },
+  backButtonSpacer: { width: 48 },
+  stepText: { color: colors.onSurfaceVariant, fontFamily: fonts.semibold, fontSize: 14 },
+  track: {
+    backgroundColor: colors.outlineVariant,
+    borderRadius: radius.full,
     height: 6,
-    borderRadius: 3,
+    marginHorizontal: spacing.xl,
+    marginTop: spacing.md,
+    overflow: 'hidden',
   },
-  slide: {
-    flex: 1,
-  },
-  slideContent: {
-    flexGrow: 1,
-    paddingBottom: 24,
-  },
-  componentWrapper: {
-    flexGrow: 1,
-  },
-  header:{
-    paddingHorizontal: 20,
-    marginBottom: 4,
-  },
-  heading: {
-    fontSize: 28,
-    fontFamily: fonts.bold,
-    color: colors.onSurface,
-    marginBottom: 8,
-  },
-  subheading: {
-    fontSize: 16,
-    fontFamily: fonts.regular,
-    color: colors.onSurfaceVariant,
-    lineHeight: 22,
-  },
-  buttonWrapper: {
-    marginTop: "auto",
-    paddingHorizontal: 20,
-    paddingBottom: 30,
-  },
-  errorText: {
-    color: colors.error,
-    fontFamily: fonts.regular, fontSize: 14,
-    textAlign: 'center',
-    marginBottom: 10,
-  },
-  button: {
-    flexDirection: "row",
-    backgroundColor: colors.primary,
-    paddingVertical: 18,
-    borderRadius: 30,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-   buttonText: {
-    color: colors.onPrimary,
-    fontSize: 16,
-    fontFamily: fonts.bold,
-  },
+  trackFill: { backgroundColor: colors.primary, height: 6, transformOrigin: 'left', width: '100%' },
+  stepArea: { flex: 1, marginTop: spacing.xl },
+  header: { marginBottom: spacing.sm, paddingHorizontal: spacing.xl },
+  heading: { color: colors.onSurface, fontFamily: fonts.displayBold, fontSize: 30, letterSpacing: -0.5, lineHeight: 36 },
+  subheading: { color: colors.onSurfaceVariant, fontFamily: fonts.regular, fontSize: 16, lineHeight: 24, marginTop: spacing.xs },
+  slide: { flex: 1 },
+  hidden: { display: 'none' },
+  slideContent: { flexGrow: 1, paddingBottom: spacing.xxl },
+  buttonWrapper: { paddingBottom: spacing.xl, paddingHorizontal: spacing.xl },
+  errorText: { color: colors.error, fontFamily: fonts.medium, fontSize: 14, marginBottom: spacing.md, textAlign: 'center' },
 })

@@ -4,12 +4,14 @@ import { LineChart } from 'react-native-gifted-charts'
 import type { WeightProgress } from '@/store/types'
 import { toNumber } from '@/store/utils/nutritionEstimate'
 import { formatShortDate } from '@/store/utils/dates'
-import { colors, fonts, spacing } from '@/theme'
+import { fonts, spacing, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 
 type Point = { value: number; date: string }
 
 /** Weight over time with the latest value leading. Tap a point for its date. */
 const WeightTrend = ({ progress }: { progress?: WeightProgress }) => {
+  const { colors } = useTheme()
+  const styles = useThemedStyles(createStyles)
   const [width, setWidth] = useState(0)
   const [selected, setSelected] = useState<Point | null>(null)
 
@@ -79,7 +81,7 @@ const WeightTrend = ({ progress }: { progress?: WeightProgress }) => {
 
 export default WeightTrend
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   header: {
     alignItems: 'flex-end',
     flexDirection: 'row',
@@ -93,7 +95,7 @@ const styles = StyleSheet.create({
   },
   value: {
     color: colors.onSurface,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.displayBold,
     fontSize: 24,
     fontVariant: ['tabular-nums'],
     lineHeight: 32,

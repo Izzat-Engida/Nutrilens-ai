@@ -8,9 +8,11 @@ import { logout } from '@/store/auth/authSlice'
 import { clearOnboarding } from '@/store/onboarding/onboardingSlice'
 import { describeApiError, errorStatus } from '@/store/utils/errors'
 import Button from '@/components/ui/Button'
-import { colors, fonts, spacing } from '@/theme'
+import { fonts, spacing, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 
 const index = () => {
+  const { colors } = useTheme()
+  const styles = useThemedStyles(createStyles)
   const router = useRouter()
   const dispatch = useDispatch()
   const { accessToken, isRestoring } = useSelector((state: RootState) => state.auth)
@@ -86,17 +88,17 @@ const index = () => {
 
 export default index
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     alignItems: 'center',
-    backgroundColor: colors.background,
+    backgroundColor: 'transparent',
     flex: 1,
     justifyContent: 'center',
     paddingHorizontal: spacing.xxl,
   },
   title: {
     color: colors.onSurface,
-    fontFamily: fonts.semibold,
+    fontFamily: fonts.display,
     fontSize: 20,
     lineHeight: 28,
     textAlign: 'center',

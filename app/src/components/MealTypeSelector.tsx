@@ -2,7 +2,7 @@ import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Check } from "lucide-react-native";
 import { MealType, mealTypes } from "../types/scan";
-import { colors, fonts } from '@/theme'
+import { fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 
 type MealTypeSelectorProps = {
   mealType: MealType;
@@ -13,6 +13,8 @@ const MealTypeSelector = ({
   mealType,
   onSelect,
 }: MealTypeSelectorProps) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.mealTypeGrid}>
       {mealTypes.map((type) => {
@@ -45,7 +47,7 @@ const MealTypeSelector = ({
 
 export default MealTypeSelector;
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   mealTypeGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -53,7 +55,7 @@ const styles = StyleSheet.create({
   },
   mealTypeButton: {
     alignItems: "center",
-    backgroundColor: colors.surface,
+    backgroundColor: colors.card,
     borderColor: colors.outlineVariant,
     borderRadius: 8,
     borderWidth: 1,

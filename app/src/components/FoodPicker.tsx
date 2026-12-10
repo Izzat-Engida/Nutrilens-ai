@@ -15,7 +15,7 @@ import { Search, X } from "lucide-react-native";
 import { useGetMealsQuery } from "@/store/meals/mealsApi";
 import { daysAgo, isoDate } from "@/store/utils/dates";
 import { findFood, searchFoods, type FoodEntry } from "@/store/utils/foodNutrition";
-import { colors, fonts } from '@/theme'
+import { fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 
 type FoodPickerProps = {
   visible: boolean;
@@ -48,6 +48,8 @@ const servingLine = (food: FoodEntry) =>
   `≈ ${Math.round((food.calories * food.servingGrams) / 100)} kcal per serving (${food.servingGrams} g)`;
 
 const FoodPicker = ({ visible, title, onClose, onPick }: FoodPickerProps) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [query, setQuery] = useState("");
   const recent = useRecentFoods(visible);
   const results = useMemo(() => searchFoods(query, 30), [query]);
@@ -152,7 +154,7 @@ const FoodPicker = ({ visible, title, onClose, onPick }: FoodPickerProps) => {
 
 export default FoodPicker;
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { backgroundColor: colors.surface, flex: 1 },
   fill: { flex: 1 },
   topBar: {
@@ -163,7 +165,7 @@ const styles = StyleSheet.create({
     paddingRight: 8,
     paddingVertical: 8,
   },
-  title: { color: colors.onSurface, fontSize: 22, fontFamily: fonts.bold },
+  title: { color: colors.onSurface, fontSize: 22, fontFamily: fonts.displayBold },
   closeButton: { alignItems: "center", height: 48, justifyContent: "center", width: 48 },
   searchBox: {
     alignItems: "center",

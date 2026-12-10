@@ -8,7 +8,7 @@ import { Sparkles, Target } from 'lucide-react-native'
 import { SafeAreaView } from "react-native-safe-area-context";
 import {setOnboardingData} from "@/store/onboarding/onboardingSlice";
 import { useDispatch } from 'react-redux';
-import { colors, radius, fonts } from '@/theme'
+import { radius, fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 
 const kgToLb = (kg: number) => Math.round(kg * 2.20462)
 const lbToKg = (lb: number) => Math.round(lb / 2.20462)
@@ -18,7 +18,9 @@ interface UnitToggleProps {
   selected: string
   onSelect: (unit: string) => void
 }
-const UnitToggle = ({ options, selected, onSelect }: UnitToggleProps) => (
+const UnitToggle = ({ options, selected, onSelect }: UnitToggleProps) => {
+  const styles = useThemedStyles(createStyles)
+  return (
   <View style={styles.unitToggle}>
     {options.map((opt) => (
       <TouchableOpacity
@@ -32,7 +34,8 @@ const UnitToggle = ({ options, selected, onSelect }: UnitToggleProps) => (
       </TouchableOpacity>
     ))}
   </View>
-)
+  )
+}
 const TICK_WIDTH = 12 ;
 
 interface RulerPickerProps {
@@ -50,6 +53,7 @@ const RulerPicker = ({
   min, max, value, unit, onChange,
   majorEvery = 5, formatMajorLabel, formatBigValue,
 }: RulerPickerProps) => {
+  const styles = useThemedStyles(createStyles)
   const scrollRef = useRef<ScrollViewInstance>(null)
   const [containerWidth, setContainerWidth] = useState(0)
   const [liveValue, setLiveValue] = useState(value)
@@ -132,6 +136,8 @@ const RulerPicker = ({
 }
 
 const TargetCard = () => {
+  const styles = useThemedStyles(createStyles)
+  const { colors } = useTheme()
     const [targetWeight,setTargetWeight]=useState(70);
     const [pace,setPace]=useState(-1);
     const [weightUnit, setWeightUnit] = useState<"kg" | "lb">("kg")
@@ -269,9 +275,9 @@ const TargetCard = () => {
 }
 
 export default TargetCard
-const styles=StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
     container: {
-    backgroundColor: colors.surface,
+    backgroundColor: 'transparent',
     paddingHorizontal: 20,
     paddingTop: 20,
   },
@@ -280,7 +286,7 @@ const styles=StyleSheet.create({
   },
   heading: {
     fontSize: 28,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.displayBold,
     color: colors.onSurface,
     marginBottom: 8,
   },
@@ -321,7 +327,7 @@ const styles=StyleSheet.create({
   },
     rulerBigValue: {
     fontSize: 34,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.displayBold,
     color: colors.onSurface,
     textAlign: "center",
     marginBottom: 6,
@@ -422,7 +428,7 @@ const styles=StyleSheet.create({
   },
    planStatValue: {
     fontSize: 22,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.displayBold,
     color: colors.onSurface,
   },
    planStatUnit: {

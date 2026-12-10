@@ -1,6 +1,6 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { colors, fonts } from '@/theme'
+import { fonts, useThemedStyles, type ThemeColors } from '@/theme'
 
 type MacroTileProps = {
   label: string;
@@ -8,6 +8,7 @@ type MacroTileProps = {
 };
 
 const MacroTile = ({ label, value }: MacroTileProps) => {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.macroTile}>
       <Text style={styles.macroValue}>{value}</Text>
@@ -18,15 +19,15 @@ const MacroTile = ({ label, value }: MacroTileProps) => {
 
 export default MacroTile;
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   macroTile: {
-    backgroundColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "rgba(127,127,127,0.14)",
     borderRadius: 8,
     flex: 1,
     padding: 12,
   },
   macroValue: {
-    color: colors.onPrimary,
+    color: colors.inverseOnSurface,
     fontSize: 18,
     fontFamily: fonts.bold,
   },

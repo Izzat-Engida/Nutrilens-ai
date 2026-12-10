@@ -13,7 +13,7 @@ import type { FoodAnalysis } from '@/store/types';
 import { mealTypeForNow, mealTypes, type DetectedFood, type MealType, type ScanStep } from '@/types/scan';
 import { toNumber } from '@/store/utils/nutritionEstimate';
 import { GENERIC_FOOD, findFood, humanizeFoodLabel, nutritionForPortion } from '@/store/utils/foodNutrition';
-import { colors } from '@/theme'
+import { useThemedStyles, type ThemeColors } from '@/theme'
 
 const SNACKBAR_OFFSET = 24;
 const MAX_ALTERNATIVES = 3;
@@ -54,6 +54,7 @@ const withPortion = (food: DetectedFood, grams: number): DetectedFood => ({
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
 const ScanScreen = () => {
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const [step, setStep] = useState<ScanStep>('camera');
   const [flashEnabled, setFlashEnabled] = useState(false);
@@ -270,8 +271,8 @@ const ScanScreen = () => {
 
 export default ScanScreen;
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: 'transparent' },
   cameraContainer: { flex: 1, backgroundColor: colors.camera },
   fill: { flex: 1 },
 });

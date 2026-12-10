@@ -1,6 +1,6 @@
 import { View, Text,  StyleSheet, TextInput, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform } from 'react-native'
 import React, { useState } from 'react'
-import { Sparkles, Lock, Eye, EyeOff, Mail, ArrowRight, User, Check } from "lucide-react-native";
+import { Lock, Eye, EyeOff, Mail, ArrowRight, User, Check } from "lucide-react-native";
 import { useRouter } from "expo-router"
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useDispatch } from 'react-redux';
@@ -9,9 +9,12 @@ import { setCredentials } from '@/store/auth/authSlice';
 import { clearOnboarding } from '@/store/onboarding/onboardingSlice';
 import { describeApiError } from '@/store/utils/errors';
 import { ActivityIndicator } from 'react-native';
-import { colors, elevation, fonts } from '@/theme'
+import { elevation, fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
+import Logo from '@/components/ui/Logo'
 
 const Signup = () => {
+  const { colors } = useTheme()
+  const styles = useThemedStyles(createStyles)
   const router = useRouter()
   const [fullName, setFullName] = useState("")
   const [email, setEmail] = useState("")
@@ -76,14 +79,12 @@ const Signup = () => {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.brandRow}>
-            <View style={styles.logoCircle}>
-              <Sparkles size={20} color={colors.onPrimary} />
-            </View>
+            <Logo size={48} />
             <Text style={styles.brandText}>NutriLens</Text>
           </View>
 
           <View>
-            <Text style={{ fontSize: 32, lineHeight: 40, fontFamily: fonts.bold, color: colors.onSurface }}>Create account</Text>
+            <Text style={{ fontSize: 32, lineHeight: 40, fontFamily: fonts.displayBold, color: colors.onSurface }}>Create account</Text>
             <Text style={{ fontFamily: fonts.regular, fontSize: 18, color: colors.onSurfaceVariant }}>Start your health journey today</Text>
 
             <View style={{ marginTop: 30 }}>
@@ -207,10 +208,10 @@ const Signup = () => {
 
 export default Signup
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: 'transparent',
     padding: 16,
   },
   brandRow: {
@@ -230,7 +231,7 @@ const styles = StyleSheet.create({
   },
   brandText: {
     fontSize: 20,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.displayBold,
     color: colors.onSurface,
   },
   label: {

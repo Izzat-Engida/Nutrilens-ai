@@ -11,7 +11,7 @@ import { ArrowLeft, ChevronRight, Plus, RefreshCcw } from "lucide-react-native";
 import MealPreview from "./MealPreview";
 import DetectedFoodCard from "./DetectedFoodCard";
 import { DetectedFood } from "../types/scan";
-import { colors, fonts } from '@/theme'
+import { fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 
 type ScanReviewViewProps = {
   foods: DetectedFood[];
@@ -46,6 +46,8 @@ const ScanReviewView = ({
   onAddFood,
   onCalculate,
 }: ScanReviewViewProps) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <ScrollView
       contentContainerStyle={styles.scrollContent}
@@ -141,7 +143,7 @@ const ScanReviewView = ({
 
 export default ScanReviewView;
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 20,
     paddingBottom: 32,
@@ -161,7 +163,7 @@ const styles = StyleSheet.create({
   screenTitle: {
     color: colors.onSurface,
     fontSize: 24,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.displayBold,
   },
   screenSubtitle: {
     color: colors.onSurfaceVariant,
@@ -172,7 +174,7 @@ const styles = StyleSheet.create({
   },
   iconButton: {
     alignItems: "center",
-    backgroundColor: colors.surface,
+    backgroundColor: colors.card,
     borderColor: colors.outlineVariant,
     borderRadius: 25,
     borderWidth: 1,
@@ -193,7 +195,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     color: colors.onSurface,
     fontSize: 20,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.displayBold,
   },
   sectionHint: {
     color: colors.onSurfaceVariant,
@@ -239,7 +241,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   textArea: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.card,
     borderColor: colors.outlineVariant,
     borderRadius: 8,
     borderWidth: 1,
@@ -256,7 +258,7 @@ const styles = StyleSheet.create({
   },
   secondaryButton: {
     alignItems: "center",
-    backgroundColor: colors.surface,
+    backgroundColor: colors.card,
     borderColor: colors.outlineVariant,
     borderRadius: 8,
     borderWidth: 1,

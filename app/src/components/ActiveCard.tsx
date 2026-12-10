@@ -4,7 +4,7 @@ import {LucideIcon,Sofa,Footprints,Flame,Bike} from "lucide-react-native"
 import { SafeAreaView } from "react-native-safe-area-context";
 import {setOnboardingData} from "@/store/onboarding/onboardingSlice";
 import { useDispatch } from 'react-redux';
-import { colors, elevation, radius, fonts } from '@/theme'
+import { radius, fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 
 interface ChoiceCardProps{
   Icon:LucideIcon,
@@ -16,6 +16,8 @@ interface ChoiceCardProps{
 }
 
 const ChoiceCard=({Icon,title,description,selected,onPress}:ChoiceCardProps)=>{
+  const styles = useThemedStyles(createStyles)
+  const { colors } = useTheme()
     return(
         <TouchableOpacity onPress={onPress}
         style={[styles.card,
@@ -38,6 +40,7 @@ const ChoiceCard=({Icon,title,description,selected,onPress}:ChoiceCardProps)=>{
     )
 }
 const ActiveCard = () => {
+  const styles = useThemedStyles(createStyles)
 
 const dispatch=useDispatch()
 const [selected,setSelected]=useState<number|null>(null);
@@ -93,9 +96,9 @@ const [selected,setSelected]=useState<number|null>(null);
   )
 }
 export default ActiveCard
-const styles=StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
     container:{
-        backgroundColor:colors.surface,
+        backgroundColor:"transparent",
         paddingHorizontal:20,
         paddingTop:20,
 
@@ -105,7 +108,7 @@ const styles=StyleSheet.create({
     },
       heading: {
     fontSize: 28,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.displayBold,
     color: colors.onSurface,
     marginBottom: 8,
   },
@@ -126,8 +129,7 @@ const styles=StyleSheet.create({
         alignItems:"center",
             paddingVertical: 12,
     paddingHorizontal: 10,
-    backgroundColor: colors.surface,
-    ...elevation.level1,
+    backgroundColor: colors.card,
 
     },
     iconContainer:{

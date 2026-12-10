@@ -1,15 +1,14 @@
 import { Stack } from 'expo-router'
-import { StatusBar } from "expo-status-bar";
+import { auroraScreenLayout } from '@/components/ui/AuroraScreen'
 
 const AuthLayout = () => {
   
      return(<>
-  <Stack screenOptions={{ headerShown: false}}>
+  <Stack screenLayout={auroraScreenLayout} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}>
     <Stack.Screen name="forgot-password" />
     <Stack.Screen name="sign-in" />
     <Stack.Screen name="sign-up" />
   </Stack>
-  <StatusBar style="dark" />
   </>)
 
 }

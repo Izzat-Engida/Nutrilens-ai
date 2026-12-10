@@ -1,6 +1,6 @@
 import React, { forwardRef, useState, type ReactNode } from "react";
 import { StyleSheet, Text, TextInput, View, type TextInputInstance, type TextInputProps } from "react-native";
-import { colors, fonts, radius, spacing } from "@/theme";
+import { fonts, radius, spacing, useTheme, useThemedStyles, type ThemeColors } from '@/theme';
 
 type TextFieldProps = TextInputProps & {
   label: string;
@@ -12,6 +12,8 @@ type TextFieldProps = TextInputProps & {
 
 const TextField = forwardRef<TextInputInstance, TextFieldProps>(
   ({ label, error, hint, leadingIcon, trailing, style, multiline, onFocus, onBlur, ...inputProps }, ref) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
     const [focused, setFocused] = useState(false);
 
     return (
@@ -59,7 +61,7 @@ const TextField = forwardRef<TextInputInstance, TextFieldProps>(
 TextField.displayName = "TextField";
 export default TextField;
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   wrapper: {
     marginTop: spacing.lg,
   },

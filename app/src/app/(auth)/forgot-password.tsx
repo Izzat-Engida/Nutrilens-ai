@@ -6,11 +6,12 @@ import { useRequestPasswordResetMutation } from '@/store/auth/authApi';
 import { describeApiError } from '@/store/utils/errors';
 import TextField from '@/components/ui/TextField';
 import Button from '@/components/ui/Button';
-import { colors, fonts, spacing } from '@/theme';
+import { fonts, spacing, useThemedStyles, type ThemeColors } from '@/theme';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function ForgotPassword() {
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -70,11 +71,11 @@ export default function ForgotPassword() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.surface },
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: 'transparent' },
   fill: { flex: 1 },
   content: { padding: spacing.xxl, paddingTop: 64 },
-  title: { color: colors.onSurface, fontFamily: fonts.bold, fontSize: 28, lineHeight: 36 },
+  title: { color: colors.onSurface, fontFamily: fonts.displayBold, fontSize: 28, lineHeight: 36 },
   subtitle: { color: colors.onSurfaceVariant, fontFamily: fonts.regular, fontSize: 16, lineHeight: 24, marginTop: spacing.sm },
   button: { marginTop: spacing.xxl },
   secondary: { marginTop: spacing.sm },

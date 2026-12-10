@@ -1,7 +1,7 @@
 import React from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { Sparkles } from "lucide-react-native";
-import { colors, elevation, radius, fonts } from '@/theme'
+import { elevation, radius, fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 
 type MealPreviewProps = {
   scanCount: number;
@@ -10,6 +10,8 @@ type MealPreviewProps = {
 };
 
 const MealPreview = ({ scanCount, compact = false, imageUri }: MealPreviewProps) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={[styles.previewShell, compact && styles.previewShellCompact]}>
       <View style={styles.previewCamera}>
@@ -52,9 +54,9 @@ const MealPreview = ({ scanCount, compact = false, imageUri }: MealPreviewProps)
 
 export default MealPreview;
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   previewShell: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.card,
     borderRadius: 8,
     ...elevation.level2,
     padding: 10,
@@ -118,7 +120,7 @@ const styles = StyleSheet.create({
   },
   cup: {
     backgroundColor: "#CDEBFF",
-    borderColor: colors.onPrimary,
+    borderColor: colors.onCamera,
     borderRadius: 36,
     borderWidth: 8,
     height: 72,
@@ -138,7 +140,7 @@ const styles = StyleSheet.create({
     top: 74,
   },
   corner: {
-    borderColor: colors.onPrimary,
+    borderColor: colors.onCamera,
     height: 42,
     position: "absolute",
     width: 42,
@@ -180,7 +182,7 @@ const styles = StyleSheet.create({
     top: 18,
   },
   previewPillText: {
-    color: colors.onPrimary,
+    color: colors.onCamera,
     fontSize: 12,
     fontFamily: fonts.bold,
   },

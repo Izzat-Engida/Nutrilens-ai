@@ -1,29 +1,29 @@
 import React, { type ReactNode } from "react";
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
-import { colors, elevation, radius, spacing } from "@/theme";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import PressableScale from "@/components/ui/PressableScale";
+import { radius, spacing, useThemedStyles, type ThemeColors } from "@/theme";
 
 type CardProps = {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
-  /** "inverse" is the dark card used for one highlighted block per screen. */
-  tone?: "default" | "inverse";
+  /**
+   * "default": the translucent aurora card. "accent": filled with the brand
+   * colour, for one highlighted block per screen. "inverse": high-contrast.
+   */
+  tone?: "default" | "accent" | "inverse";
   onPress?: () => void;
   accessibilityLabel?: string;
 };
 
 const Card = ({ children, style, tone = "default", onPress, accessibilityLabel }: CardProps) => {
-  const cardStyle = [styles.card, tone === "inverse" && styles.inverse, style];
+  const styles = useThemedStyles(createStyles);
+  const cardStyle = [styles.card, tone === "accent" && styles.accent, tone === "inverse" && styles.inverse, style];
 
   if (onPress) {
     return (
-      <Pressable
-        accessibilityLabel={accessibilityLabel}
-        accessibilityRole="button"
-        onPress={onPress}
-        style={({ pressed }) => [cardStyle, pressed && styles.pressed]}
-      >
+      <PressableScale accessibilityLabel={accessibilityLabel} accessibilityRole="button" onPress={onPress} style={cardStyle} scaleTo={0.98}>
         {children}
-      </Pressable>
+      </PressableScale>
     );
   }
   return <View style={cardStyle}>{children}</View>;
@@ -31,17 +31,22 @@ const Card = ({ children, style, tone = "default", onPress, accessibilityLabel }
 
 export default Card;
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    ...elevation.level1,
-  },
-  inverse: {
-    backgroundColor: colors.inverseSurface,
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: colors.card,
+      borderColor: colors.cardBorder,
+      borderRadius: radius.xl,
+      borderWidth: 1,
+      overflow: "hidden",
+      padding: spacing.xl,
+    },
+    accent: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    inverse: {
+      backgroundColor: colors.inverseSurface,
+      borderColor: colors.inverseSurface,
+    },
+  });

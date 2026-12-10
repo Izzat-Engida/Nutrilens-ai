@@ -1,28 +1,34 @@
-import { Stack, usePathname, useRouter } from "expo-router";
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler"
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import {Provider} from 'react-redux'
 import {store} from '../store'
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import * as SplashScreen from 'expo-splash-screen';
 import { finishAuthRestoration, setCredentials } from '../store/auth/authSlice';
 import { restoreAuthSession } from '../store/auth/authStorage';
 import type { RootState } from '../store';
-import { colors } from '@/theme'
-import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
+import { useTheme } from '@/theme'
+import { useFonts } from 'expo-font';
+import { DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
+import { Outfit_500Medium, Outfit_600SemiBold, Outfit_700Bold, Outfit_800ExtraBold } from '@expo-google-fonts/outfit';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 function AppBootstrap() {
+  const { colors } = useTheme();
   const dispatch = useDispatch();
   const router = useRouter();
   const pathname = usePathname();
   const { accessToken, isRestoring } = useSelector((state: RootState) => state.auth);
   // If fonts fail to load, carry on with the system font rather than blocking.
-  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
+  const [fontsLoaded, fontError] = useFonts({
+    DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold,
+    Outfit_500Medium, Outfit_600SemiBold, Outfit_700Bold, Outfit_800ExtraBold,
+  });
   const fontsReady = fontsLoaded || Boolean(fontError);
 
   useEffect(() => {
@@ -70,9 +76,30 @@ function AppBootstrap() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: styles.transparent }}>
       <Stack.Screen name="index" />
     </Stack>
+  );
+}
+
+/**
+ * Solid base colour behind the app. Each navigator draws the aurora per
+ * screen (AuroraScreen); the navigation theme's background is transparent so
+ * navigators don't paint their own grey over it.
+ */
+function ThemedRoot({ children }: { children: React.ReactNode }) {
+  const { colors, isDark } = useTheme();
+  const base = isDark ? DarkTheme : DefaultTheme;
+  const navTheme = {
+    ...base,
+    colors: { ...base.colors, background: 'transparent', card: colors.surface, primary: colors.primary, text: colors.onSurface, border: colors.outlineVariant },
+  };
+  return (
+    <ThemeProvider value={navTheme}>
+      <View style={[styles.fill, { backgroundColor: colors.background }]}>
+        {children}
+      </View>
+    </ThemeProvider>
   );
 }
 
@@ -81,8 +108,10 @@ export default function RootLayout() {
     <Provider store={store}>
     <SafeAreaProvider>
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <AppBootstrap />
-      <StatusBar style="dark" />
+      <ThemedRoot>
+        <AppBootstrap />
+      </ThemedRoot>
+      <StatusBar style="auto" />
     </GestureHandlerRootView>
     </SafeAreaProvider>
     </Provider>
@@ -94,6 +123,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface,
   },
+  fill: { flex: 1 },
+  transparent: { backgroundColor: 'transparent' },
 });

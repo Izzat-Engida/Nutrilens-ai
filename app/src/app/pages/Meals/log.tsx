@@ -1,22 +1,30 @@
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform } from 'react-native'
 import React, { useState } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { useRouter } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import MealTypeSelector from '@/components/MealTypeSelector'
-import { MealType, mealTypeForNow } from '@/types/scan'
+import { MealType, mealTypeForNow, mealTypes } from '@/types/scan'
 import { useCreateMealMutation } from '@/store/meals/mealsApi'
 import { toNumber } from '@/store/utils/nutritionEstimate'
 import FoodPicker from '@/components/FoodPicker'
 import { GENERIC_FOOD, findFood, nutritionForPortion, type NutritionPer100g } from '@/store/utils/foodNutrition'
 import { Search } from 'lucide-react-native'
-import { colors, radius, fonts } from '@/theme'
+import { radius, fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
+import { useFloatingNavInset } from '@/components/FloatingTabBar'
 
 const UNITS = ['g', 'serving', 'piece', 'cup'] as const
 
 const LogMeal = () => {
+  const { colors } = useTheme()
+  const styles = useThemedStyles(createStyles)
+  const navInset = useFloatingNavInset()
   const router = useRouter()
   const [createMeal, { isLoading }] = useCreateMealMutation()
-  const [mealType, setMealType] = useState<MealType>(mealTypeForNow)
+  // Home's "Log a meal" buttons pass the meal type; otherwise guess from the time.
+  const params = useLocalSearchParams<{ mealType?: string }>()
+  const [mealType, setMealType] = useState<MealType>(
+    () => mealTypes.find((option) => option.value === params.mealType)?.value ?? mealTypeForNow(),
+  )
   const [foodName, setFoodName] = useState('')
   const [quantity, setQuantity] = useState('1')
   const [unit, setUnit] = useState<string>('serving')
@@ -90,7 +98,7 @@ const LogMeal = () => {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: navInset }]}>
           <Text style={styles.title}>Log a meal</Text>
           <Text style={styles.label}>Meal type</Text>
           <MealTypeSelector mealType={mealType} onSelect={setMealType} />
@@ -163,13 +171,13 @@ const LogMeal = () => {
 
 export default LogMeal
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: 20, paddingBottom: 40 },
-  title: { fontSize: 28, fontFamily: fonts.bold, marginBottom: 16, color: colors.onSurface },
+  title: { fontSize: 28, fontFamily: fonts.displayBold, marginBottom: 16, color: colors.onSurface },
   label: { marginTop: 16, marginBottom: 8, fontFamily: fonts.bold, color: colors.onSurfaceVariant },
   input: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.card,
     borderRadius: radius.md,
     paddingHorizontal: 14,
     height: 50,
@@ -178,7 +186,7 @@ const styles = StyleSheet.create({
   },
   unitRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   unitChip: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.card,
     borderColor: colors.outline,
     borderRadius: radius.sm,
     borderWidth: 1,

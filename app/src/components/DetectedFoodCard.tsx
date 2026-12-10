@@ -2,7 +2,7 @@ import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Minus, Pencil, Plus, Search, Trash2, Utensils } from "lucide-react-native";
 import { DetectedFood } from "../types/scan";
-import { colors, radius, fonts } from '@/theme'
+import { radius, fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 
 type DetectedFoodCardProps = {
   food: DetectedFood;
@@ -21,6 +21,8 @@ const matchLabel = (confidence: number | null) => {
 };
 
 const DetectedFoodCard = ({ food, onDecrease, onIncrease, onRemove, onSwap, onSearch }: DetectedFoodCardProps) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const match = matchLabel(food.confidence);
 
   return (
@@ -135,9 +137,9 @@ const DetectedFoodCard = ({ food, onDecrease, onIncrease, onRemove, onSwap, onSe
 
 export default DetectedFoodCard;
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   foodCard: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.card,
     borderColor: colors.outlineVariant,
     borderRadius: 12,
     borderWidth: 1,

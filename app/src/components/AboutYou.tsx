@@ -7,7 +7,7 @@ import React, { useState, useRef, useEffect } from 'react'
 import { SafeAreaView } from "react-native-safe-area-context";
 import {setOnboardingData} from "@/store/onboarding/onboardingSlice";
 import { useDispatch } from 'react-redux';
-import { colors, radius, fonts } from '@/theme'
+import { radius, fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 
 const cmToInches = (cm: number) => Math.round(cm / 2.54)
 const inchesToCm = (inches: number) => Math.round(inches * 2.54)
@@ -20,7 +20,9 @@ interface UnitToggleProps {
   selected: string
   onSelect: (unit: string) => void
 }
-const UnitToggle = ({ options, selected, onSelect }: UnitToggleProps) => (
+const UnitToggle = ({ options, selected, onSelect }: UnitToggleProps) => {
+  const styles = useThemedStyles(createStyles)
+  return (
   <View style={styles.unitToggle}>
     {options.map((opt) => (
       <TouchableOpacity
@@ -34,7 +36,8 @@ const UnitToggle = ({ options, selected, onSelect }: UnitToggleProps) => (
       </TouchableOpacity>
     ))}
   </View>
-)
+  )
+}
 
 
 const TICK_WIDTH = 12 ;
@@ -54,6 +57,7 @@ const RulerPicker = ({
   min, max, value, unit, onChange,
   majorEvery = 5, formatMajorLabel, formatBigValue,
 }: RulerPickerProps) => {
+  const styles = useThemedStyles(createStyles)
   const scrollRef = useRef<ScrollViewInstance>(null)
   const [containerWidth, setContainerWidth] = useState(0)
   const [liveValue, setLiveValue] = useState(value)
@@ -136,6 +140,8 @@ const RulerPicker = ({
 }
 
 const AboutYou = () => {
+  const { colors } = useTheme()
+  const styles = useThemedStyles(createStyles)
   const [sex, setSex] = useState(-1)
   const [age, setAge] = useState(30)
   const [height, setHeight] = useState(170) 
@@ -258,9 +264,9 @@ const AboutYou = () => {
 
 export default AboutYou
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
-    backgroundColor: colors.surface,
+    backgroundColor: 'transparent',
     paddingHorizontal: 20,
     paddingTop: 20,
   },
@@ -269,7 +275,7 @@ const styles = StyleSheet.create({
   },
   heading: {
     fontSize: 28,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.displayBold,
     color: colors.onSurface,
     marginBottom: 8,
   },
@@ -300,7 +306,7 @@ const styles = StyleSheet.create({
   // ruler picker
   rulerBigValue: {
     fontSize: 34,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.displayBold,
     color: colors.onSurface,
     textAlign: "center",
     marginBottom: 6,

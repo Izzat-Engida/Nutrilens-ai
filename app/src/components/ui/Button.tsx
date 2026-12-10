@@ -1,6 +1,7 @@
 import React, { type ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
-import { colors, fonts, radius, spacing } from "@/theme";
+import { ActivityIndicator, StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
+import PressableScale from "@/components/ui/PressableScale";
+import { fonts, radius, spacing, useTheme, type ThemeColors } from "@/theme";
 
 type Variant = "filled" | "tonal" | "outlined" | "text" | "danger";
 
@@ -19,13 +20,13 @@ type ButtonProps = {
   accessibilityHint?: string;
 };
 
-const palette: Record<Variant, { bg: string; fg: string; border?: string; pressed: string }> = {
-  filled: { bg: colors.primary, fg: colors.onPrimary, pressed: "#005BB8" },
-  tonal: { bg: colors.primaryContainer, fg: colors.onPrimaryContainer, pressed: "#D6E9FF" },
-  outlined: { bg: colors.surface, fg: colors.onSurface, border: colors.outline, pressed: colors.surfaceVariant },
-  text: { bg: "transparent", fg: colors.primary, pressed: colors.primaryContainer },
-  danger: { bg: "transparent", fg: colors.error, pressed: colors.errorContainer },
-};
+const paletteFor = (colors: ThemeColors): Record<Variant, { bg: string; fg: string; border?: string }> => ({
+  filled: { bg: colors.primary, fg: colors.onPrimary },
+  tonal: { bg: colors.primaryContainer, fg: colors.onPrimaryContainer },
+  outlined: { bg: colors.card, fg: colors.onSurface, border: colors.outline },
+  text: { bg: "transparent", fg: colors.primary },
+  danger: { bg: "transparent", fg: colors.error },
+});
 
 const Button = ({
   label,
@@ -40,21 +41,22 @@ const Button = ({
   style,
   accessibilityHint,
 }: ButtonProps) => {
-  const tone = palette[variant];
+  const { colors } = useTheme();
+  const tone = paletteFor(colors)[variant];
   const inactive = disabled || loading;
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityHint={accessibilityHint}
       accessibilityLabel={loading && loadingLabel ? loadingLabel : label}
       accessibilityRole="button"
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.base,
         size === "lg" && styles.large,
-        { backgroundColor: pressed ? tone.pressed : tone.bg },
+        { backgroundColor: tone.bg },
         tone.border ? { borderColor: tone.border, borderWidth: 1 } : null,
         variant === "filled" && disabled && !loading && { backgroundColor: colors.primaryDisabled },
         style,
@@ -65,7 +67,7 @@ const Button = ({
         {loading && loadingLabel ? loadingLabel : label}
       </Text>
       {!loading && trailingIcon}
-    </Pressable>
+    </PressableScale>
   );
 };
 
@@ -78,17 +80,17 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: spacing.sm,
     justifyContent: "center",
-    minHeight: 48,
+    minHeight: 52,
     paddingHorizontal: spacing.xxl,
   },
   large: {
-    minHeight: 56,
+    minHeight: 60,
   },
   label: {
-    fontSize: 15,
-    fontFamily: fonts.bold,
+    fontSize: 16,
+    fontFamily: fonts.semibold,
   },
   labelLarge: {
-    fontSize: 16,
+    fontSize: 17,
   },
 });

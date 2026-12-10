@@ -8,9 +8,13 @@ import { useGetMealsQuery, useDeleteMealMutation } from '@/store/meals/mealsApi'
 import { firstFoodName, firstPortion, mealCalories } from '@/store/utils/meals'
 import { formatClock, isoDate } from '@/store/utils/dates'
 import type { MealType } from '@/types/scan'
-import { colors, radius, fonts } from '@/theme'
+import { radius, fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
+import { useFloatingNavInset } from '@/components/FloatingTabBar'
 
 const Meals = () => {
+  const { colors } = useTheme()
+  const styles = useThemedStyles(createStyles)
+  const navInset = useFloatingNavInset()
   const router = useRouter()
   const { data: meals = [], isLoading } = useGetMealsQuery({ date: isoDate() })
   const [deleteMeal] = useDeleteMealMutation()
@@ -35,7 +39,7 @@ const Meals = () => {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: navInset }]}>
         <View style={styles.header}>
           <View>
             <Text style={styles.dayLabel}>Today</Text>
@@ -129,10 +133,10 @@ const Meals = () => {
 
 export default Meals
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: 'transparent',
   },
   scrollContent: {
     paddingHorizontal: 20,
@@ -154,7 +158,7 @@ const styles = StyleSheet.create({
   sheetTitle: {
     color: colors.onSurface,
     fontSize: 28,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.displayBold,
   },
   totalBlock: {
     alignItems: 'flex-end',
@@ -168,7 +172,7 @@ const styles = StyleSheet.create({
   totalValue: {
     color: colors.onSurface,
     fontSize: 22,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.displayBold,
   },
   kcalUnit: {
     fontSize: 13,
@@ -236,7 +240,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.surface,
+    backgroundColor: colors.card,
     borderRadius: 16,
     paddingVertical: 14,
     paddingHorizontal: 14,
@@ -294,7 +298,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   recommendTitle: {
-    color: colors.onPrimary,
+    color: colors.inverseOnSurface,
     fontFamily: fonts.bold,
     fontSize: 15,
   },
