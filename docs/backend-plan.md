@@ -1,0 +1,242 @@
+# NutriLens backend plan (NestJS)
+
+Status: phase 1 done (2026-12-10). Replaces the Django backend in `nutrilensback/`, which will not be continued. `nutrilensback/` stays in the repo as a reference and will be deleted later. The new API lives in `backend/`.
+
+## 1. Goal
+
+Build a NestJS API that the Expo app can switch to by changing only `app/src/store/api/apiSlice.ts`.
+The contract is already defined by the frontend:
+
+- Routes and request/response types: `app/src/store/*/…Api.ts` and `app/src/store/types.ts`
+- Behaviour: `app/src/store/mock/mockBackend.ts` (the mock is the reference implementation)
+- Error format the UI reads: `app/src/store/utils/errors.ts`
+
+If a route, field name or status code differs from the mock, the frontend breaks. Keeping that contract is the main rule.
+
+## 2. Stack
+
+| Concern | Choice | Why |
+|---|---|---|
+| Framework | NestJS 12 (ESM), TypeScript 6, Node 22+ | Requested; current release |
+| ORM | TypeORM 1.x via `@nestjs/typeorm` | Nest's first-party integration; the same entity classes run on SQLite and Postgres, switched by `DB_TYPE` |
+| Dev database | SQLite (file `dev.db`) | Requested; zero setup |
+| Prod database | PostgreSQL | Requested |
+| Validation | class-validator DTOs + a global `ValidationPipe` | Nest standard; DTO per use case |
+| Auth | `@nestjs/jwt` + `passport-jwt`, passwords hashed with argon2 | Access and refresh tokens, as the app already stores both |
+| Config | `@nestjs/config`, env checked with zod at startup | Fails fast on missing env |
+| Health | `@nestjs/terminus`: `GET /health` (process up), `GET /ready` (database answers) | Outside the `/api` prefix, for the host platform |
+| Uploads | Multer (`@nestjs/platform-express`), local disk in dev | Scan photos |
+| Docs | `@nestjs/swagger` at `/api/docs` | Lets the frontend check shapes |
+| Security | `helmet`, CORS, `@nestjs/throttler` on auth routes | Basic hardening |
+| Tests | Vitest unit tests and supertest e2e against in-memory SQLite | Nest 12's default; fast, no services needed |
+
+### SQLite now, Postgres later
+
+TypeORM picks the driver from config (`DB_TYPE=sqlite|postgres`), so entities don't change. Migration SQL is still specific to each database. To keep the switch easy:
+
+- Use only column types both databases support: integer autoincrement IDs, `varchar`/`text`, `real`/`float`, `boolean`, timestamps. No database enums, JSON columns or Postgres arrays. Enum-like fields (`meal_type`, `goal`, `priority`, …) are strings checked by DTO validation.
+- No `synchronize`. Migrations are generated from the entities into `backend/src/database/migrations/sqlite/` and applied at startup.
+- Before the first deploy: generate one baseline migration into `migrations/postgres/` against an empty Postgres, then keep both folders in step. Run the e2e suite against Postgres (Docker) in CI from that point.
+
+## 3. API conventions (match the mock exactly)
+
+- Everything under `/api/`, with a **trailing slash** (`/api/meals/`, `/api/meals/12/`). Configure Nest to accept both with and without the slash.
+- JSON field names are **snake_case** (`meal_type`, `consumed_at`, `calorie_goal`). DTOs and response mappers use snake_case directly; entities use camelCase properties and a mapper per resource converts.
+- IDs are **integers**.
+- Numbers go out as numbers (not decimal strings).
+- Errors:
+  - `400` validation: `{ "<field>": ["message"] }`, e.g. `{ "email": ["An account with this email already exists. Sign in instead."] }`. The app shows the first message, so messages must be user-facing sentences.
+  - `401`, `403`, `404`: `{ "detail": "message" }`.
+  - A global exception filter plus a custom `ValidationPipe` `exceptionFactory` produce these shapes.
+- `401` on any route makes the app log out, so it must only happen for a missing or invalid token.
+
+## 4. Data model
+
+```
+User            id, email (unique, lowercase), passwordHash, firstName, lastName,
+                timezone (IANA, default "Africa/Addis_Ababa"), createdAt, updatedAt
+RefreshToken    id, userId → User, tokenHash, expiresAt, revokedAt, createdAt
+PasswordReset   id, userId → User, tokenHash, expiresAt, usedAt, createdAt
+Profile         userId (PK, 1:1 User), goal, gender, age, heightCm, weightKg,
+                activityLevel, targetWeightKg, pace, unitSystem, updatedAt
+Meal            id, userId → User, mealType, consumedAt, notes, createdAt, updatedAt
+MealItem        id, mealId → Meal (cascade), foodName, quantity, unit,
+                calories, protein, carbohydrates, fat, foodId → Food (nullable)
+WeightEntry     id, userId → User, weightKg, date (YYYY-MM-DD string), createdAt
+                unique(userId, date)        ← one weigh-in per day
+Recommendation  id, userId → User, type, title, message, priority, isRead,
+                createdAt, expiresAt
+FoodAnalysis    id, userId → User, status, imagePath, detectedFood, confidence,
+                estimatedPortionGrams, calories, protein, carbohydrates, fat, createdAt
+FoodPrediction  id, analysisId → FoodAnalysis (cascade), label, confidence, rank
+Food            id, name (unique), aliases (comma-separated), servingGrams,
+                calories, protein, carbs, fat (per 100 g), isEthiopian
+```
+
+Notes:
+
+- All user-owned rows cascade-delete with the user (`DELETE /api/accounts/account/`).
+- Daily nutrition is **computed** from meal items on request, not stored. It stays correct when meals are edited.
+- `Food` is seeded from `app/src/store/utils/foodNutrition.ts` (44 foods, Ethiopian dishes included).
+- Index `Meal(userId, consumedAt)` and `WeightEntry(userId, date)`. Those are the hot queries.
+
+### Days and time zones
+
+"Today" must mean the user's local day. The mock currently cuts days in UTC (`iso.slice(0, 10)`), which puts a 1 a.m. meal in Addis Ababa (UTC+3) on the previous day. The server will:
+
+- store `consumedAt` as a UTC timestamp,
+- work out days in the user's time zone: the `X-Timezone` header the app sends on every request (read by `TimeZoneMiddleware`), else the zone saved on `User`, else `DEFAULT_TIME_ZONE` (`Africa/Addis_Ababa`),
+- accept `date`, `from`, `to` query params as local `YYYY-MM-DD`.
+
+Decided (2026-12-10): fix it. The app's `isoDate()`/`dayOf` helpers change to local dates and the app sends `X-Timezone` (phase 7).
+
+## 5. Modules and endpoints
+
+```
+src/
+  main.ts                    logger, start-up
+  app.setup.ts               prefix, helmet, CORS, swagger (shared with e2e tests)
+  app.module.ts              config, database, global pipe + filter, middleware
+  config/                    env schema (zod)
+  database/                  TypeORM options, CLI data source, migrations/<sqlite|postgres>
+  common/
+    filters/                 HttpExceptionFilter → { detail } / { field: [msg] }
+    pipes/                   ValidationPipe with field-map errors
+    middleware/              RequestIdMiddleware, TimeZoneMiddleware
+    decorators/              @ClientTimeZone(), later @CurrentUser(), @Public()
+    guards/                  (phase 2) JwtAuthGuard global, throttling
+  health/                    /health, /ready
+  auth/                      register, login, refresh, logout, password reset
+  users/                     account update/delete
+  profile/                   profile CRUD + daily targets calculation
+  meals/                     meals + items
+  nutrition/                 daily, summary, history (read-only, computed)
+  tracking/                  weight entries + progress
+  recommendations/           list, generate, mark read
+  food-analysis/             upload + recognise, history, confirm
+  foods/                     food search (new; replaces the in-app table later)
+test/                        e2e specs
+```
+
+### auth + users (`/api/accounts/…`)
+
+| Method | Route | Auth | Notes |
+|---|---|---|---|
+| POST | `register/` | public | `{ full_name, email, password }` → `{ message, user }`. Splits `full_name` into first/last. Duplicate email → 400 on `email`. |
+| POST | `login/` | public | → `{ message, tokens: { access, refresh }, user }`. Wrong credentials → 401 `{ detail }`. |
+| POST | `token/refresh/` | public | **New.** `{ refresh }` → `{ access, refresh }`. Rotates: old refresh token revoked. |
+| POST | `logout/` | auth | **New.** Revokes the refresh token. |
+| PUT | `account/` | auth | `{ full_name?, email? }` → `{ message, user: { id, full_name, email } }` |
+| DELETE | `account/` | auth | Deletes user and all their data. 204. |
+| POST | `password-reset/` | public | Always returns the same message (no account enumeration). Creates a hashed one-time token, valid 1 hour. |
+| POST | `password-reset/confirm/` | public | `{ token, password, password_confirmation }`. Revokes all refresh tokens. |
+
+Tokens: access JWT 15 min, refresh token 30 days, stored hashed. Email sending goes through a `MailService` interface: logs the reset link to the console in dev, real provider later.
+
+### profile (`/api/accounts/profile/`)
+
+| Method | Notes |
+|---|---|
+| GET | Returns `ProfileData` or 404 `{ detail: "Profile not found." }` (the app uses the 404 to send new users to onboarding). |
+| POST | Create (onboarding). Also writes today's weight entry. |
+| PUT | Partial update. If `weight_kg` changes, upsert today's weight entry. 404 if no profile. |
+
+Responses: `{ message, profile }`. Daily targets use a port of `app/src/store/utils/dailyTargets.ts` (Mifflin-St Jeor), with its unit tests ported too so app preview and server agree.
+
+### meals (`/api/meals/`)
+
+| Method | Route | Notes |
+|---|---|---|
+| GET | `meals/?date=` or `?from=&to=` | Newest first. Local-day filtering. |
+| POST | `meals/` | `MealWritePayload`. Needs at least one item → 400 `{ items: [...] }`. `consumed_at` defaults to now. |
+| GET | `meals/:id/` | 404 if missing or not the user's (never 403, so IDs don't leak). |
+| PUT | `meals/:id/` | Partial. If `items` is sent, the item list is replaced (in a transaction). |
+| DELETE | `meals/:id/` | 204. |
+
+### nutrition (`/api/nutrition/…`)
+
+| Route | Notes |
+|---|---|
+| `daily/?date=` | `DailyNutrition` for one day (default today). Calories rounded to whole numbers, macros to 1 decimal, same as the mock. |
+| `summary/?date=` | Same as `daily/` for now (the app calls both). |
+| `history/?from=&to=` | One `DailyNutrition` per day, oldest first, default last 7 days, max 366 days. Done with one grouped query, not one query per day. |
+
+Note: targets use the **current** profile for every past day, as the mock does. Storing target snapshots per day is a later improvement.
+
+### tracking (`/api/tracking/…`)
+
+| Method | Route | Notes |
+|---|---|---|
+| GET | `weight/` | Newest first. |
+| POST | `weight/` | `{ weight_kg, date? }`. Same day → replaces that day's entry. Also updates `profile.weight_kg` if the entry is the latest. |
+| PATCH | `weight/:id/` | |
+| DELETE | `weight/:id/` | 204 |
+| GET | `progress/` | `WeightProgress` (current, start, lowest, highest, change, target, % to target, count, history). |
+
+### recommendations (`/api/recommendations/`)
+
+| Method | Route | Notes |
+|---|---|---|
+| GET | `recommendations/` | Newest first, excluding expired. |
+| POST | `generate/` | Replaces current tips with fresh ones. |
+| PATCH | `:id/read/` | `{ is_read }` |
+
+Built behind a `RecommendationEngine` interface. Version 1 is the rule-based logic from the mock (`generateTips`), improved with week-level patterns (meal split, logging streak, weight trend). An LLM-backed engine can replace it later without changing the API.
+
+### food-analysis (`/api/food-analysis/…`)
+
+| Method | Route | Notes |
+|---|---|---|
+| POST | `analyze/` | `multipart/form-data`, field `image` (JPEG/PNG, max ~8 MB). Returns `FoodAnalysis` with up to 4 `predictions`. |
+| GET | `history/` | Newest first. |
+| GET | `history/:id/` | |
+| POST | `:id/confirm/` | `{ detected_food?, estimated_portion_grams? }` → status `confirmed`, fills `nutrition` from the `Food` table. |
+
+Built behind a `FoodRecognizer` interface:
+
+- `MockRecognizer` (phase 6): same random Ethiopian-food guesses as the mock, so the full flow works end to end.
+- Real recognition (later phase, separate decision): most practical option is a vision-capable LLM given the photo and our food list, returning structured predictions with confidence. Image storage moves from local disk to S3-compatible storage for production.
+
+### foods (`/api/foods/`) — new
+
+`GET /api/foods/?q=injera` search by name and aliases. Lets the food list grow without app releases. The app keeps its local table until we choose to switch.
+
+## 6. Build phases
+
+Each phase ends with passing tests and working Swagger docs.
+
+1. ✅ **Scaffold** (done 2026-12-10). `backend/` NestJS 12 project, env validation, TypeORM on SQLite with migration setup, `/api` prefix with trailing slashes accepted, global `ValidationPipe` + `HttpExceptionFilter` producing the app's error shapes, request-id/logging and time-zone middleware, helmet, CORS, Swagger at `/api/docs`, `/health` + `/ready`. 12 tests.
+2. **Auth and account.** User/RefreshToken/PasswordReset entities, register, login, refresh, logout, account update/delete, password reset with console mailer, global JWT guard with `@Public()`, `@CurrentUser()`, throttling on auth routes. Check `@nestjs/authentication` first (timing-safe password checks) and use it if it can produce the app's token/response shapes. E2E tests.
+3. **Profile and targets.** Profile model and routes, port `dailyTargetsFor` and its tests, timezone on user, date helpers.
+4. **Meals and nutrition.** Meal/MealItem models, meal CRUD with transactional item replace, nutrition daily/summary/history with grouped queries. E2E tests including time-zone edge cases (meal at 00:30 local).
+5. **Weight tracking.** Weight entries with one-per-day upsert, progress calculation, profile weight sync.
+6. **Recommendations, food analysis, foods.** Rule-based engine, file upload + `MockRecognizer`, confirm flow, Food table seed and search.
+7. **Seed and connect the app.** A seed command (`npm run seed`) creates the demo account (`demo@nutrilens.app` / `password123`) with the same year of meals and weights as the mock. In the app: replace `mockBaseQuery` with `fetchBaseQuery` + automatic token refresh, `EXPO_PUBLIC_API_URL`, send scan photos as `FormData`, switch `isoDate()` to local dates, send `X-Timezone` on every request, and keep the login on web too (`authStorage.ts` currently saves the session only on native; use `localStorage` on web). Keep the mock available behind a flag for offline UI work.
+8. **Production readiness.** Postgres baseline migration (`DB_TYPE=postgres`), Dockerfile + `docker-compose.yml` (api + postgres), CI running lint, unit and e2e tests against Postgres, structured logging, real mail provider, image storage. Hosting choice decided then.
+
+Later, separate from this plan: real food recognition, LLM insights, Google sign-in, barcode lookup.
+
+## 7. Environment
+
+```
+NODE_ENV=development
+PORT=3000
+DB_TYPE=sqlite                        # postgres in production
+DATABASE_FILE=data/nutrilens.db
+DATABASE_URL=postgres://…             # production only
+JWT_ACCESS_SECRET=…                   # phase 2, at least 32 bytes
+JWT_ACCESS_TTL=15m
+JWT_REFRESH_TTL=30d
+CORS_ORIGINS=http://localhost:8081
+DEFAULT_TIME_ZONE=Africa/Addis_Ababa
+UPLOAD_DIR=./uploads                  # phase 6
+APP_RESET_URL=nutrilens://reset-password   # phase 2
+```
+
+## 8. Decisions
+
+- 2026-12-10: keep `nutrilensback/` as a reference for now, delete later.
+- 2026-12-10: fix the UTC day bug (section 4).
+- 2026-12-10: keep users signed in on web too (phase 7).
+- 2026-12-10: build phase by phase, using Nest building blocks (middleware, guards, DTOs, pipes, filters).
+- 2026-12-10: TypeORM instead of Prisma (see section 2).
