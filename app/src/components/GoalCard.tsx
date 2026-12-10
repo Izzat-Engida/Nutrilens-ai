@@ -1,7 +1,6 @@
 import { View, Text,StyleSheet,TouchableOpacity} from 'react-native'
 import {useState} from 'react'
 import {Dumbbell,Minus, TrendingUp,TrendingDown,LucideIcon} from "lucide-react-native"
-import { SafeAreaView } from "react-native-safe-area-context";
 import {setOnboardingData} from "@/store/onboarding/onboardingSlice";
 import { useDispatch } from 'react-redux';
 import { radius, fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
@@ -21,6 +20,9 @@ const ChoiceCard=({Icon,title,description,selected,onPress}:ChoiceCardProps)=>{
 
     return(
         <TouchableOpacity onPress={onPress}
+        accessibilityRole="radio"
+        accessibilityState={{ checked: Boolean(selected) }}
+        accessibilityLabel={`${title}. ${description}`}
         style={[styles.card,
         {borderColor:selected?colors.primary:colors.surfaceVariant,
         }]}>

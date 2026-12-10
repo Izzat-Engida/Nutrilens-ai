@@ -1,4 +1,4 @@
-import { View, Text,  StyleSheet, TextInput, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform } from 'react-native'
+import { ActivityIndicator, View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform } from 'react-native'
 import React, { useState } from 'react'
 import { Lock, Eye, EyeOff, Mail, ArrowRight, User, Check } from "lucide-react-native";
 import { useRouter } from "expo-router"
@@ -8,7 +8,6 @@ import { useLoginMutation, useSignupMutation } from '@/store/auth/authApi';
 import { setCredentials } from '@/store/auth/authSlice';
 import { clearOnboarding } from '@/store/onboarding/onboardingSlice';
 import { describeApiError } from '@/store/utils/errors';
-import { ActivityIndicator } from 'react-native';
 import { elevation, fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 import Logo from '@/components/ui/Logo'
 

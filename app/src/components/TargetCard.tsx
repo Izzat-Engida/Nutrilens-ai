@@ -4,10 +4,13 @@ import { View, Text,StyleSheet,TouchableOpacity,
 import type { ScrollViewInstance } from 'react-native';
 import {useState,useRef,useEffect} from 'react'
 
-import { Sparkles, Target } from 'lucide-react-native'
+import { Target } from 'lucide-react-native'
 import { SafeAreaView } from "react-native-safe-area-context";
 import {setOnboardingData} from "@/store/onboarding/onboardingSlice";
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import type { RootState } from '@/store';
+import { unitSystemFor, weightUnitFor } from '@/store/utils/units';
+import { dailyTargetsFor, weeksToTarget } from '@/store/utils/dailyTargets';
 import { radius, fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 
 const kgToLb = (kg: number) => Math.round(kg * 2.20462)
@@ -57,19 +60,25 @@ const RulerPicker = ({
   const scrollRef = useRef<ScrollViewInstance>(null)
   const [containerWidth, setContainerWidth] = useState(0)
   const [liveValue, setLiveValue] = useState(value)
+  // When the committed value changes (a unit switch, a reset), show it straight away, adjusted during render.
+  const [syncedValue, setSyncedValue] = useState(value)
+  if (value !== syncedValue) {
+    setSyncedValue(value)
+    setLiveValue(value)
+  }
   const hasMounted = useRef(false)
 
   const onLayout = (e: LayoutChangeEvent) => {
     setContainerWidth(e.nativeEvent.layout.width)
   }
 
+  // Keep the ruler scrolled to the committed value once it has a width.
   useEffect(() => {
     if (containerWidth === 0) return
     const x = (value - min) * TICK_WIDTH
     scrollRef.current?.scrollTo({ x, animated: hasMounted.current })
-    setLiveValue(value)
     hasMounted.current = true
-  }, [containerWidth, min, max])
+  }, [containerWidth, min, max, value])
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const x = e.nativeEvent.contentOffset.x
@@ -138,15 +147,20 @@ const RulerPicker = ({
 const TargetCard = () => {
   const styles = useThemedStyles(createStyles)
   const { colors } = useTheme()
-    const [targetWeight,setTargetWeight]=useState(70);
-    const [pace,setPace]=useState(-1);
-    const [weightUnit, setWeightUnit] = useState<"kg" | "lb">("kg")
+    // Answers live in the store; the target starts at the weight entered on the previous step.
+    const onboarding = useSelector((state: RootState) => state.onboarding)
+    const currentWeight = onboarding.weight_kg ?? 70
+    const targetWeight = onboarding.target_weight_kg ?? currentWeight
+    // Shared across onboarding and saved with the profile, so the app shows weights in the unit chosen here.
+    const unitSystem = useSelector((state: RootState) => state.onboarding.unit_system)
+    const weightUnit = weightUnitFor(unitSystem)
 
     const dispatch=useDispatch()
 
-
-    const Weight=75;
-    const calories=2400
+    // The ruler shows a starting target, so save it: keeping it untouched must count as an answer.
+    useEffect(() => {
+      if (onboarding.target_weight_kg == null) dispatch(setOnboardingData({ target_weight_kg: currentWeight }))
+    }, [dispatch, onboarding.target_weight_kg, currentWeight])
     const paces=[
         {
             label:"Easy",
@@ -162,8 +176,8 @@ const TargetCard = () => {
             valueinLbs:KgtoLb2(0.75)
         }
     ]
+    const pace = paces.findIndex((option) => option.label === onboarding.pace)
     const handlePress=(index:number)=>{
-      setPace(index)
       const pvalue=paces[index].label
 
       dispatch(
@@ -173,14 +187,9 @@ const TargetCard = () => {
       )
     }
     const selectedPace = pace !== -1 ? paces[pace] : null
-    const weightdiff=Math.abs(Weight-targetWeight)
-    const KCAL_PER_KG_FAT = 7700
-
-    const weeksToGoal=selectedPace? Math.max(1,Math.ceil(weightdiff/selectedPace.valueinKg)):null
-
-    const dailyCalories = selectedPace
-      ? Math.round((calories - (selectedPace.valueinKg * KCAL_PER_KG_FAT) / 7) / 10) * 10
-      : null
+    // Same formula the app uses once the profile is saved, from this user's answers.
+    const dailyCalories = selectedPace ? dailyTargetsFor({ ...onboarding, pace: selectedPace.label }).calories : null
+    const weeksToGoal = selectedPace ? weeksToTarget(currentWeight, targetWeight, selectedPace.label) : null
 
     
   return (
@@ -188,11 +197,10 @@ const TargetCard = () => {
             <View>
         <View style={styles.labelRow}>
             <Text style={[styles.subheading, { fontFamily: fonts.semibold, fontSize: 14, color: colors.onSurface, }]}>Target weight</Text>
-        <UnitToggle options={["kg", "lb"]} selected={weightUnit} onSelect={(u) => setWeightUnit(u as "kg" | "lb")} />
+        <UnitToggle options={["kg", "lb"]} selected={weightUnit} onSelect={(u) => dispatch(setOnboardingData({ unit_system: unitSystemFor(u as "kg" | "lb") }))} />
         </View>
          {weightUnit === "kg" ? (
           <RulerPicker min={30} max={300} value={targetWeight} unit="kg" majorEvery={10} onChange={(value)=>{
-            setTargetWeight(value);
 
             dispatch(
               setOnboardingData({
@@ -208,8 +216,6 @@ const TargetCard = () => {
             unit="lb"
             majorEvery={20}
             onChange={(value)=>{
-              setTargetWeight(value)
-
               const temp=lbToKg(value)
 
               dispatch(
@@ -226,7 +232,7 @@ const TargetCard = () => {
         <View style={{flexDirection:"row",justifyContent:"space-between",marginBottom:24}}>
         {
             paces.map((data,index)=>(
-                <TouchableOpacity key={index} onPress={()=>handlePress(index)}>
+                <TouchableOpacity key={index} accessibilityRole="radio" accessibilityState={{ checked: pace === index }} onPress={()=>handlePress(index)}>
                 <View style={[styles.paceCard,{
                 borderColor: (pace === index) ? colors.primary : colors.surfaceVariant,
                 backgroundColor: (pace === index) ? colors.primaryContainer : colors.surfaceVariant
@@ -242,9 +248,6 @@ const TargetCard = () => {
         {selectedPace && (
         <View style={styles.planCard}>
           <View style={styles.planHeaderRow}>
-            <View style={styles.planIconCircle}>
-              <Sparkles size={16} color={colors.primary} />
-            </View>
             <Text style={styles.planHeaderText}>Your plan</Text>
           </View>
           <View style={styles.planStatsRow}>
@@ -258,8 +261,8 @@ const TargetCard = () => {
             <View style={[styles.planStatBox, { marginLeft: 12 }]}>
               <Text style={styles.planStatLabel}>Time to goal</Text>
               <Text style={styles.planStatValue}>
-                {weeksToGoal}
-                <Text style={styles.planStatUnit}> weeks</Text>
+                {weeksToGoal === 0 ? 'At target' : weeksToGoal}
+                {weeksToGoal !== 0 && <Text style={styles.planStatUnit}> {weeksToGoal === 1 ? 'week' : 'weeks'}</Text>}
               </Text>
             </View>
           </View>
@@ -395,15 +398,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 14,
-  },
-  planIconCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: colors.primaryContainer,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 8,
   },
    planHeaderText: {
     fontSize: 13,

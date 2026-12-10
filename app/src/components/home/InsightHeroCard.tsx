@@ -1,7 +1,6 @@
 import React from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import Svg, { Circle } from 'react-native-svg'
-import { Sparkles } from 'lucide-react-native'
 import Card from '@/components/ui/Card'
 import { fonts, spacing, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 
@@ -34,7 +33,6 @@ const InsightHeroCard = ({ title, message, onPress }: Props) => {
         </Svg>
       </View>
       <View style={styles.header}>
-        <Sparkles size={20} color={colors.onPrimary} />
         <Text style={styles.eyebrow} numberOfLines={1}>
           {title}
         </Text>

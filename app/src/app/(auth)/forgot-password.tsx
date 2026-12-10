@@ -41,14 +41,14 @@ export default function ForgotPassword() {
           {sentTo ? (
             <>
               <Text style={styles.subtitle}>
-                If there's an account for {sentTo}, a reset link is on its way. Check your inbox and spam folder.
+                If there&apos;s an account for {sentTo}, a reset link is on its way. Check your inbox and spam folder.
               </Text>
               <Button label="Back to sign in" onPress={() => router.back()} size="lg" style={styles.button} />
               <Button label="Use a different email" variant="text" onPress={() => setSentTo(null)} style={styles.secondary} />
             </>
           ) : (
             <>
-              <Text style={styles.subtitle}>Enter the email you signed up with and we'll send you a reset link.</Text>
+              <Text style={styles.subtitle}>Enter the email you signed up with and we&apos;ll send you a reset link.</Text>
               <TextField
                 label="Email"
                 value={email}

@@ -1,10 +1,11 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import * as ImagePicker from 'expo-image-picker';
 import ScanCameraView from '@/components/ScanCameraView';
-import ScanReviewView from '@/components/ScanReviewView';
-import ScanSummaryView from '@/components/ScanSummaryView';
+import ScanAnalyzingView from '@/components/ScanAnalyzingView';
+import ScanCheckView from '@/components/ScanCheckView';
 import Snackbar from '@/components/Snackbar';
 import FoodPicker from '@/components/FoodPicker';
 import { useAnalyzeFoodMutation, useConfirmFoodAnalysisMutation } from '@/store/analysis/foodAnalysisApi';
@@ -56,16 +57,17 @@ const round1 = (value: number) => Math.round(value * 10) / 10;
 const ScanScreen = () => {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
+  const focused = useIsFocused();
   const [step, setStep] = useState<ScanStep>('camera');
   const [flashEnabled, setFlashEnabled] = useState(false);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [previewPhotoUri, setPreviewPhotoUri] = useState<string>();
+  const [photoUri, setPhotoUri] = useState<string>();
   const [analysis, setAnalysis] = useState<FoodAnalysis | null>(null);
   const [foods, setFoods] = useState<DetectedFood[]>([]);
-  const [missingFoodText, setMissingFoodText] = useState('');
   const [mealType, setMealType] = useState<MealType>(mealTypeForNow());
   const [picker, setPicker] = useState<{ mode: 'swap'; id: string } | { mode: 'add' } | null>(null);
   const [snack, setSnack] = useState<{ message: string; tone: 'default' | 'error'; showView?: boolean } | null>(null);
+  // Bumped on cancel/reset so a late analysis result for an abandoned photo is ignored.
+  const runRef = useRef(0);
   const [analyzeFood] = useAnalyzeFoodMutation();
   const [confirmFoodAnalysis] = useConfirmFoodAnalysisMutation();
   const [createMeal, { isLoading: isSaving }] = useCreateMealMutation();
@@ -83,37 +85,39 @@ const ScanScreen = () => {
     return { calories: Math.round(sum.calories), protein: round1(sum.protein), carbs: round1(sum.carbs), fat: round1(sum.fat) };
   }, [foods]);
 
-  const hasGenericEstimate = foods.some((food) => food.isGenericEstimate);
   const dismissSnack = useCallback(() => setSnack(null), []);
 
   const resetScan = () => {
+    runRef.current += 1;
     setStep('camera');
-    setIsAnalyzing(false);
-    setPreviewPhotoUri(undefined);
+    setPhotoUri(undefined);
     setAnalysis(null);
     setFoods([]);
-    setMissingFoodText('');
     setMealType(mealTypeForNow());
   };
 
-  const discardScan = () => {
-    if (foods.length === 0 && !missingFoodText.trim()) {
-      resetScan();
-      return;
-    }
-    Alert.alert('Discard this scan?', 'The foods and portions you reviewed will be lost.', [
-      { text: 'Keep reviewing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: resetScan },
-    ]);
+  const closeScanner = () => {
+    resetScan();
+    setFlashEnabled(false);
+    if (router.canGoBack()) router.back();
+    else router.navigate('/pages/Home');
   };
 
+  const discardScan = () =>
+    Alert.alert('Discard this scan?', 'The foods and portions you checked will be lost.', [
+      { text: 'Keep checking', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: closeScanner },
+    ]);
+
   const startAnalysis = (uri: string) => {
-    setPreviewPhotoUri(uri);
-    setIsAnalyzing(true);
+    const run = ++runRef.current;
+    setPhotoUri(uri);
+    setStep('analyzing');
     setSnack(null);
     void analyzeFood(uri)
       .unwrap()
       .then((result) => {
+        if (run !== runRef.current) return;
         const predictions = (result.predictions?.length
           ? result.predictions
           : [{ label: result.detected_food || 'Unknown food', confidence: toNumber(result.confidence) }]
@@ -129,14 +133,19 @@ const ScanScreen = () => {
 
         setAnalysis(result);
         setFoods([buildFood({ id: `${result.id}-0`, label: top.label, confidence: top.confidence, alternatives })]);
-        setIsAnalyzing(false);
-        setStep('review');
+        setStep('check');
       })
       .catch(() => {
-        setIsAnalyzing(false);
-        setPreviewPhotoUri(undefined);
+        if (run !== runRef.current) return;
+        resetScan();
         setSnack({ message: "Couldn't read that photo. Check your connection and try again in good light.", tone: 'error' });
       });
+  };
+
+  const pickFromGallery = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.75 });
+    const uri = result.canceled ? undefined : result.assets[0]?.uri;
+    if (uri) startAnalysis(uri);
   };
 
   const changePortion = (id: string, delta: number) =>
@@ -154,10 +163,7 @@ const ScanScreen = () => {
     );
 
   const addFood = (name: string) =>
-    setFoods((items) => [
-      ...items,
-      buildFood({ id: `added-${Date.now()}`, label: name, confidence: null, alternatives: [] }),
-    ]);
+    setFoods((items) => [...items, buildFood({ id: `added-${Date.now()}`, label: name, confidence: null, alternatives: [] })]);
 
   const handlePick = (name: string) => {
     if (picker?.mode === 'swap') swapFood(picker.id, name);
@@ -171,7 +177,7 @@ const ScanScreen = () => {
       await confirmFoodAnalysis({ id: analysis.id, detected_food: foods[0].name, estimated_portion_grams: foods[0].grams }).unwrap();
       await createMeal({
         meal_type: mealType,
-        notes: missingFoodText.trim(),
+        notes: '',
         items: foods.map((food) => ({
           food_name: food.name,
           quantity: food.grams,
@@ -187,85 +193,68 @@ const ScanScreen = () => {
       resetScan();
       setSnack({ message: `${label} saved · ${savedCalories} kcal`, tone: 'default', showView: true });
     } catch {
-      setSnack({ message: "Couldn't save this meal. Your review is kept, so try again.", tone: 'error' });
+      setSnack({ message: "Couldn't save this meal. Your changes are kept, so try again.", tone: 'error' });
     }
   };
 
-  const snackbar = (
-    <Snackbar
-      message={snack?.message ?? null}
-      tone={snack?.tone}
-      actionLabel={snack?.showView ? 'View' : undefined}
-      onAction={snack?.showView ? () => router.push('/pages/Meals') : undefined}
-      onDismiss={dismissSnack}
-      bottomOffset={SNACKBAR_OFFSET}
-    />
-  );
-
-  const review = (
-    <ScanReviewView
-      foods={foods}
-      imageUri={previewPhotoUri}
-      missingFoodText={missingFoodText}
-      scanCount={1}
-      onBack={discardScan}
-      onReset={resetScan}
-      onChangeMissingFood={setMissingFoodText}
-      onIncreasePortion={(id) => changePortion(id, PORTION_STEP_GRAMS)}
-      onDecreasePortion={(id) => changePortion(id, -PORTION_STEP_GRAMS)}
-      onRemoveFood={(id) => setFoods((items) => items.filter((food) => food.id !== id))}
-      onSwapFood={swapFood}
-      onSearchFood={(id) => setPicker({ mode: 'swap', id })}
-      onAddFood={() => setPicker({ mode: 'add' })}
-      onCalculate={() => setStep('summary')}
-    />
-  );
-
-  if (step === 'camera' || step === 'review') {
-    return (
-      <SafeAreaView edges={[]} style={styles.cameraContainer}>
-        <ScanCameraView
-          flashEnabled={flashEnabled}
-          isAnalyzing={isAnalyzing}
-          previewPhotoUri={previewPhotoUri}
-          sheetContent={step === 'review' ? review : undefined}
-          scanCount={1}
-          onToggleFlash={() => setFlashEnabled((value) => !value)}
-          onCapturePhoto={startAnalysis}
-          onBarcodeScanned={(barcode) =>
-            Alert.alert('Barcode found', `${barcode}\nBarcode lookup isn't available yet. Take a photo of the food instead.`)
-          }
-          onResetPreview={discardScan}
-        />
-        <FoodPicker
-          visible={picker !== null}
-          title={picker?.mode === 'add' ? 'Add a food' : 'What is it?'}
-          onClose={() => setPicker(null)}
-          onPick={handlePick}
-        />
-        {snackbar}
-      </SafeAreaView>
-    );
-  }
+  const onCamera = step !== 'check';
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
-      <View style={styles.fill}>
-        <ScanSummaryView
-          totals={totals}
-          imageUri={previewPhotoUri}
-          scanCount={1}
+    <View style={[styles.container, onCamera && styles.cameraContainer]}>
+      <StatusBar style={onCamera ? 'light' : 'auto'} />
+
+      {step === 'camera' && (
+        <ScanCameraView
+          active={focused}
+          flashEnabled={flashEnabled}
+          onToggleFlash={() => setFlashEnabled((value) => !value)}
+          onClose={closeScanner}
+          onCapturePhoto={startAnalysis}
+          onPickFromGallery={() => void pickFromGallery()}
+          onTypeIt={() => {
+            closeScanner();
+            router.push('/pages/Meals/log');
+          }}
+        />
+      )}
+
+      {step === 'analyzing' && <ScanAnalyzingView imageUri={photoUri} onCancel={resetScan} />}
+
+      {step === 'check' && (
+        <ScanCheckView
+          foods={foods}
+          imageUri={photoUri}
           mealType={mealType}
-          missingFoodText={missingFoodText}
+          totals={totals}
           isSaving={isSaving}
-          hasGenericEstimate={hasGenericEstimate}
-          onBack={() => setStep('review')}
+          onDiscard={discardScan}
+          onRetake={resetScan}
+          onIncrease={(id) => changePortion(id, PORTION_STEP_GRAMS)}
+          onDecrease={(id) => changePortion(id, -PORTION_STEP_GRAMS)}
+          onRemove={(id) => setFoods((items) => items.filter((food) => food.id !== id))}
+          onSwap={swapFood}
+          onSearch={(id) => setPicker({ mode: 'swap', id })}
+          onAddFood={() => setPicker({ mode: 'add' })}
           onSelectMealType={setMealType}
           onSave={() => void saveMeal()}
         />
-        {snackbar}
-      </View>
-    </SafeAreaView>
+      )}
+
+      <FoodPicker
+        visible={picker !== null}
+        title={picker?.mode === 'add' ? 'Add a food' : 'What is it?'}
+        onClose={() => setPicker(null)}
+        onPick={handlePick}
+      />
+      <Snackbar
+        message={snack?.message ?? null}
+        tone={snack?.tone}
+        actionLabel={snack?.showView ? 'View' : undefined}
+        onAction={snack?.showView ? () => router.push('/pages/Meals') : undefined}
+        onDismiss={dismissSnack}
+        bottomOffset={step === 'check' ? SNACKBAR_OFFSET + 96 : SNACKBAR_OFFSET + 120}
+      />
+    </View>
   );
 };
 
@@ -273,6 +262,5 @@ export default ScanScreen;
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: 'transparent' },
-  cameraContainer: { flex: 1, backgroundColor: colors.camera },
-  fill: { flex: 1 },
+  cameraContainer: { backgroundColor: colors.camera },
 });

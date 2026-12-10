@@ -10,7 +10,7 @@ import { describeApiError, errorStatus } from '@/store/utils/errors'
 import Button from '@/components/ui/Button'
 import { fonts, spacing, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 
-const index = () => {
+const Index = () => {
   const { colors } = useTheme()
   const styles = useThemedStyles(createStyles)
   const router = useRouter()
@@ -21,10 +21,9 @@ const index = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
 
-  const checkProfile = useCallback(() => {
+  // Sets state only when the response arrives, so the effect below can call it directly.
+  const fetchProfile = useCallback(() => {
     let active = true
-    setChecking(true)
-    setErrorMessage(null)
     void getProfile()
       .unwrap()
       .then(() => {
@@ -59,8 +58,14 @@ const index = () => {
     }
 
     checkedToken.current = accessToken
-    return checkProfile()
-  }, [accessToken, checkProfile, isRestoring, router])
+    return fetchProfile()
+  }, [accessToken, fetchProfile, isRestoring, router])
+
+  const retry = () => {
+    setChecking(true)
+    setErrorMessage(null)
+    fetchProfile()
+  }
 
   const signOut = () => {
     dispatch(clearOnboarding())
@@ -71,9 +76,9 @@ const index = () => {
   if (errorMessage) {
     return (
       <View style={styles.container}>
-        <Text style={styles.title}>Couldn't open NutriLens</Text>
+        <Text style={styles.title}>Couldn&apos;t open NutriLens</Text>
         <Text style={styles.message}>{errorMessage}</Text>
-        <Button label="Try again" loading={checking} loadingLabel="Trying…" onPress={() => void checkProfile()} style={styles.button} />
+        <Button label="Try again" loading={checking} loadingLabel="Trying…" onPress={retry} style={styles.button} />
         <Button label="Sign out" variant="text" onPress={signOut} style={styles.secondary} />
       </View>
     )
@@ -86,7 +91,7 @@ const index = () => {
   )
 }
 
-export default index
+export default Index
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {

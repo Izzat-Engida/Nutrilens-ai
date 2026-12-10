@@ -1,4 +1,4 @@
-export type ScanStep = "camera" | "review" | "summary";
+export type ScanStep = "camera" | "analyzing" | "check";
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
 
 export type DetectedFood = {

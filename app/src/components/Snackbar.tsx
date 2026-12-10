@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { elevation, fonts, useThemedStyles, type ThemeColors } from '@/theme'
 
@@ -23,7 +23,8 @@ const Snackbar = ({
   durationMs = 4000,
 }: SnackbarProps) => {
   const styles = useThemedStyles(createStyles);
-  const opacity = useRef(new Animated.Value(0)).current;
+  // Held in state, not a ref, so render never reads a ref (React Compiler rule); the lazy initialiser makes it once.
+  const [opacity] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (!message) return;

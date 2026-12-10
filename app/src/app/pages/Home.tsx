@@ -2,7 +2,6 @@ import React, { useState } from 'react'
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router'
-import { MoreVertical } from 'lucide-react-native'
 import TodayMeals from '@/components/TodayMeals'
 import CaloriesCard from '@/components/home/CaloriesCard'
 import LogMealCard from '@/components/home/LogMealCard'
@@ -51,27 +50,22 @@ const Home = () => {
           <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} colors={[colors.primary]} tintColor={colors.primary} progressBackgroundColor={colors.surface} />
         }
       >
-        <Reveal index={0}>
-          <View style={styles.topRow}>
-            <PressableScale
-              accessibilityLabel="Open profile"
-              accessibilityRole="button"
-              onPress={() => router.push('/pages/Profile')}
-              style={styles.profilePill}
-            >
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>{userInitials(user?.first_name, user?.last_name, user?.email)}</Text>
-              </View>
-              <MoreVertical size={20} color={colors.onSurface} />
-            </PressableScale>
-          </View>
-          <View style={styles.header}>
+        <Reveal index={0} style={styles.header}>
+          <View style={styles.headerText}>
             <Text style={styles.greeting}>{greetingForNow()}</Text>
             <Text style={styles.name} numberOfLines={1} accessibilityRole="header">
               {user?.first_name || 'there'}
             </Text>
             {streak > 1 && <Text style={styles.streak}>{streak}-day logging streak</Text>}
           </View>
+          <PressableScale
+            accessibilityLabel="Open profile"
+            accessibilityRole="button"
+            onPress={() => router.push('/pages/Profile')}
+            style={styles.avatar}
+          >
+            <Text style={styles.avatarText}>{userInitials(user?.first_name, user?.last_name, user?.email)}</Text>
+          </PressableScale>
         </Reveal>
 
         <Reveal index={1}>
@@ -114,38 +108,29 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.sm,
     },
-    topRow: {
-      alignItems: 'flex-end',
-    },
-    profilePill: {
-      alignItems: 'center',
-      backgroundColor: colors.card,
-      borderColor: colors.cardBorder,
-      borderRadius: 24,
-      borderWidth: 1,
-      flexDirection: 'row',
-      gap: spacing.xs,
-      height: 48,
-      paddingLeft: 6,
-      paddingRight: spacing.md,
-    },
     avatar: {
       alignItems: 'center',
       backgroundColor: colors.primary,
-      borderRadius: 18,
-      height: 36,
+      borderRadius: 24,
+      height: 48,
       justifyContent: 'center',
-      width: 36,
+      width: 48,
     },
     avatarText: {
       color: colors.onPrimary,
       fontFamily: fonts.displayBold,
-      fontSize: 14,
+      fontSize: 16,
     },
     header: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: spacing.md,
       paddingBottom: spacing.sm,
-      paddingHorizontal: spacing.sm,
-      paddingTop: spacing.lg,
+      paddingHorizontal: spacing.xs,
+    },
+    headerText: {
+      flex: 1,
+      minWidth: 0,
     },
     greeting: {
       color: colors.onSurfaceVariant,

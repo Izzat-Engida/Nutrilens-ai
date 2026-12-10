@@ -28,7 +28,7 @@ const TodayMeals = ({ meals }: { meals: Meal[] }) => {
     <View style={styles.section}>
       <View style={styles.header}>
         <Text style={styles.title} accessibilityRole="header">
-          Today's meals
+          Today&apos;s meals
         </Text>
         {meals.length > 0 && (
           <Pressable accessibilityRole="button" hitSlop={12} onPress={() => router.push('/pages/Meals')} style={styles.linkHit}>
@@ -40,7 +40,7 @@ const TodayMeals = ({ meals }: { meals: Meal[] }) => {
       {sorted.length === 0 ? (
         <Card style={styles.emptyCard}>
           <Text style={styles.emptyTitle}>Nothing logged yet today</Text>
-          <Text style={styles.emptyText}>Snap your next plate and we'll work out the calories.</Text>
+          <Text style={styles.emptyText}>Snap your next plate and we&apos;ll work out the calories.</Text>
           <Button
             label="Scan a meal"
             icon={<ScanLine size={18} color={colors.onPrimary} />}
@@ -54,7 +54,13 @@ const TodayMeals = ({ meals }: { meals: Meal[] }) => {
             const meta = metaForMealType(meal.meal_type)
             const Icon = meta.icon
             return (
-              <View key={meal.id} style={[styles.row, index > 0 && styles.rowDivider]}>
+              <Pressable
+                key={meal.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${mealTitle(meal)}, ${meta.label}, ${Math.round(mealCalories(meal))} calories. Open meal`}
+                onPress={() => router.push({ pathname: '/pages/Meals/[id]', params: { id: String(meal.id) } })}
+                style={({ pressed }) => [styles.row, index > 0 && styles.rowDivider, pressed && styles.rowPressed]}
+              >
                 <View style={styles.icon}>
                   <Icon size={20} color={colors.primary} />
                 </View>
@@ -70,7 +76,7 @@ const TodayMeals = ({ meals }: { meals: Meal[] }) => {
                   {Math.round(mealCalories(meal))}
                   <Text style={styles.rowUnit}> kcal</Text>
                 </Text>
-              </View>
+              </Pressable>
             )
           })}
         </Card>
@@ -115,6 +121,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.md,
     minHeight: 64,
+  },
+  rowPressed: {
+    opacity: 0.6,
   },
   rowDivider: {
     borderTopColor: colors.outlineVariant,

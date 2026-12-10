@@ -27,8 +27,9 @@ import { useFloatingNavInset } from '@/components/FloatingTabBar';
 import { fonts, radius, spacing, useTheme, useThemedStyles, type ThemeColors } from '@/theme';
 
 const PERIODS = [
-  { days: 7, label: '7 days' },
-  { days: 30, label: '30 days' },
+  { days: 7, label: 'Week' },
+  { days: 30, label: 'Month' },
+  { days: 365, label: 'Year' },
 ] as const;
 
 const humanize = (value: string) => {
@@ -136,7 +137,7 @@ export default function Insights() {
         ) : (
           <>
             <Reveal index={2}>
-              <CaloriesChartCard days={days} />
+              <CaloriesChartCard key={period} days={days} />
             </Reveal>
             <Reveal index={3}>
               <MacroSplitCard days={days} />
@@ -146,7 +147,7 @@ export default function Insights() {
 
         <Reveal index={4}>
           <Card>
-            <WeightTrend progress={progress.data} />
+            <WeightTrend key={period} progress={progress.data} periodDays={period} />
           </Card>
         </Reveal>
 

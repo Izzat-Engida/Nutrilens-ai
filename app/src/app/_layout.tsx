@@ -2,11 +2,10 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, useRouter }
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler"
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import {Provider} from 'react-redux'
 import {store} from '../store'
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import React, { useEffect } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { Provider, useDispatch, useSelector } from 'react-redux';
 import * as SplashScreen from 'expo-splash-screen';
 import { finishAuthRestoration, setCredentials } from '../store/auth/authSlice';
 import { restoreAuthSession } from '../store/auth/authStorage';
@@ -17,6 +16,8 @@ import { DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold
 import { Outfit_500Medium, Outfit_600SemiBold, Outfit_700Bold, Outfit_800ExtraBold } from '@expo-google-fonts/outfit';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+// Fade the splash out instead of cutting, so it hands off softly to the first screen (fade is iOS only).
+SplashScreen.setOptions({ duration: 400, fade: true });
 
 function AppBootstrap() {
   const { colors } = useTheme();

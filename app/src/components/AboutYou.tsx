@@ -4,10 +4,16 @@ import {
 } from 'react-native'
 import type { ScrollViewInstance } from 'react-native';
 import React, { useState, useRef, useEffect } from 'react'
-import { SafeAreaView } from "react-native-safe-area-context";
-import {setOnboardingData} from "@/store/onboarding/onboardingSlice";
-import { useDispatch } from 'react-redux';
+import {setOnboardingData, type OnboardingState} from "@/store/onboarding/onboardingSlice";
+import { useDispatch, useSelector } from 'react-redux';
+import type { RootState } from '@/store';
+import { unitSystemFor, weightUnitFor } from '@/store/utils/units';
 import { radius, fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
+
+/** Starting values shown on the rulers (and saved if the user keeps them). */
+const DEFAULT_AGE = 30
+const DEFAULT_HEIGHT_CM = 170
+const DEFAULT_WEIGHT_KG = 70
 
 const cmToInches = (cm: number) => Math.round(cm / 2.54)
 const inchesToCm = (inches: number) => Math.round(inches * 2.54)
@@ -61,19 +67,25 @@ const RulerPicker = ({
   const scrollRef = useRef<ScrollViewInstance>(null)
   const [containerWidth, setContainerWidth] = useState(0)
   const [liveValue, setLiveValue] = useState(value)
+  // When the committed value changes (a unit switch, a reset), show it straight away, adjusted during render.
+  const [syncedValue, setSyncedValue] = useState(value)
+  if (value !== syncedValue) {
+    setSyncedValue(value)
+    setLiveValue(value)
+  }
   const hasMounted = useRef(false)
 
   const onLayout = (e: LayoutChangeEvent) => {
     setContainerWidth(e.nativeEvent.layout.width)
   }
 
+  // Keep the ruler scrolled to the committed value once it has a width.
   useEffect(() => {
     if (containerWidth === 0) return
     const x = (value - min) * TICK_WIDTH
     scrollRef.current?.scrollTo({ x, animated: hasMounted.current })
-    setLiveValue(value)
     hasMounted.current = true
-  }, [containerWidth, min, max])
+  }, [containerWidth, min, max, value])
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const x = e.nativeEvent.contentOffset.x
@@ -142,15 +154,28 @@ const RulerPicker = ({
 const AboutYou = () => {
   const { colors } = useTheme()
   const styles = useThemedStyles(createStyles)
-  const [sex, setSex] = useState(-1)
-  const [age, setAge] = useState(30)
-  const [height, setHeight] = useState(170) 
-  const [weight, setWeight] = useState(70) 
+  // The store holds the answers (age in years, height in cm, weight in kg); the rulers only convert for display.
+  const onboarding = useSelector((state: RootState) => state.onboarding)
+  const sex = ["Female", "Male", "Other"].indexOf(onboarding.gender ?? "")
+  const age = onboarding.age ?? DEFAULT_AGE
+  const height = onboarding.height_cm ?? DEFAULT_HEIGHT_CM
+  const weight = onboarding.weight_kg ?? DEFAULT_WEIGHT_KG
 
   const [heightUnit, setHeightUnit] = useState<"cm" | "ft">("cm")
-  const [weightUnit, setWeightUnit] = useState<"kg" | "lb">("kg")
+  // Shared across onboarding and saved with the profile, so the app shows weights in the unit chosen here.
+  const unitSystem = useSelector((state: RootState) => state.onboarding.unit_system)
+  const weightUnit = weightUnitFor(unitSystem)
 
   const dispatch = useDispatch();
+
+  // The rulers show a starting value, so save it too: accepting it untouched must count as an answer.
+  useEffect(() => {
+    const defaults: Partial<OnboardingState> = {}
+    if (onboarding.age == null) defaults.age = DEFAULT_AGE
+    if (onboarding.height_cm == null) defaults.height_cm = DEFAULT_HEIGHT_CM
+    if (onboarding.weight_kg == null) defaults.weight_kg = DEFAULT_WEIGHT_KG
+    if (Object.keys(defaults).length > 0) dispatch(setOnboardingData(defaults))
+  }, [dispatch, onboarding.age, onboarding.height_cm, onboarding.weight_kg])
 
   return (
     <View style={styles.container}>
@@ -159,8 +184,7 @@ const AboutYou = () => {
         <Text style={[styles.subheading, { fontFamily: fonts.semibold, fontSize: 14, color: colors.onSurface, marginBottom: 10, }]}>Sex</Text>
         <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 24 }}>
           {["Female", "Male", "Other"].map((label, index) => (
-            <TouchableOpacity key={label} onPress={() => {
-              setSex(index);
+            <TouchableOpacity key={label} accessibilityRole="radio" accessibilityState={{ checked: sex === index }} onPress={() => {
               const gender=["Female","Male","Other"][index];
               dispatch(
                 setOnboardingData({
@@ -181,7 +205,6 @@ const AboutYou = () => {
 
         <Text style={[styles.subheading, { fontFamily: fonts.semibold, fontSize: 14, color: colors.onSurface, marginBottom: 4, }]}>Age</Text>
         <RulerPicker min={13} max={100} value={age} unit="yrs" majorEvery={5} onChange={(value)=>{
-          setAge(value)
           dispatch(
             setOnboardingData({
               age:value,
@@ -195,7 +218,6 @@ const AboutYou = () => {
         </View>
         {heightUnit === "cm" ? (
           <RulerPicker min={100} max={250} value={height} unit="cm" majorEvery={10} onChange={(value)=>{
-            setHeight(value);
             dispatch(
               setOnboardingData({
                 height_cm:value
@@ -214,8 +236,6 @@ const AboutYou = () => {
             onChange={(value)=>{
               const cm=inchesToCm(value);
 
-              setHeight(value);
-
               dispatch(
                 setOnboardingData({
                   height_cm:cm
@@ -227,11 +247,10 @@ const AboutYou = () => {
 
         <View style={styles.labelRow}>
           <Text style={[styles.subheading, { fontFamily: fonts.semibold, fontSize: 14, color: colors.onSurface, }]}>Weight</Text>
-          <UnitToggle options={["kg", "lb"]} selected={weightUnit} onSelect={(u) => setWeightUnit(u as "kg" | "lb")} />
+          <UnitToggle options={["kg", "lb"]} selected={weightUnit} onSelect={(u) => dispatch(setOnboardingData({ unit_system: unitSystemFor(u as "kg" | "lb") }))} />
         </View>
         {weightUnit === "kg" ? (
           <RulerPicker min={30} max={300} value={weight} unit="kg" majorEvery={10} onChange={(value)=>{
-            setWeight(value)
             dispatch(
               setOnboardingData({
                 weight_kg:value
@@ -247,7 +266,6 @@ const AboutYou = () => {
             majorEvery={20}
             onChange={(value)=>{
               const temp=lbToKg(value)
-              setWeight(value)
 
               dispatch(
                 setOnboardingData({

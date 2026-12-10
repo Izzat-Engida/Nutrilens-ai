@@ -17,9 +17,10 @@ import type { FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query';
 import type { DailyNutrition, FoodAnalysis, Meal, MealItem, Recommendation, WeightEntry } from '../types';
 import type { ProfileData } from '../onboarding/profileApi';
 import { FOODS } from '../utils/foodNutrition';
+import { dailyTargetsFor } from '../utils/dailyTargets';
 
 // Bump the version when the demo seed changes so existing installs pick it up.
-const STORAGE_KEY = 'nutrilens.mockdb.v4';
+const STORAGE_KEY = 'nutrilens.mockdb.v5';
 const LATENCY_MS = 350;
 
 type MockUser = { id: number; email: string; first_name: string; last_name: string; password: string };
@@ -56,30 +57,8 @@ const daysAgoDate = (count: number, hour = 12) => {
 
 // ---------------------------------------------------------------- goals
 
-const ACTIVITY_FACTOR: Record<string, number> = {
-  sedentary: 1.2,
-  lightly_active: 1.375,
-  active: 1.55,
-  very_active: 1.725,
-};
-const PACE_KCAL: Record<string, number> = { Easy: 250, Steady: 500, Fast: 750 };
-
-/** Daily targets from the profile (Mifflin-St Jeor + activity + goal). */
-const goalsFor = (profile?: ProfileData) => {
-  if (!profile) return { calories: 2000, protein: 100, carbs: 250, fat: 65 };
-  const weight = num(profile.weight_kg);
-  const sexOffset = profile.gender?.toLowerCase().startsWith('m') ? 5 : -161;
-  const bmr = 10 * weight + 6.25 * num(profile.height_cm) - 5 * num(profile.age) + sexOffset;
-  const tdee = bmr * (ACTIVITY_FACTOR[profile.activity_level] ?? 1.375);
-  const delta = PACE_KCAL[profile.pace] ?? 500;
-  const adjust =
-    profile.goal === 'lose_weight' ? -delta : profile.goal === 'gain_weight' ? delta : profile.goal === 'build_muscle' ? 250 : 0;
-  const calories = Math.max(1200, Math.round((tdee + adjust) / 10) * 10);
-  const protein = Math.round(weight * (profile.goal === 'build_muscle' ? 2 : 1.6));
-  const fat = Math.round((calories * 0.25) / 9);
-  const carbs = Math.max(0, Math.round((calories - protein * 4 - fat * 9) / 4));
-  return { calories, protein, carbs, fat };
-};
+/** Daily targets from the profile; the formula is shared with onboarding's plan preview. */
+const goalsFor = (profile?: ProfileData) => dailyTargetsFor(profile);
 
 const totalsFor = (meals: Meal[]) =>
   meals.reduce(
@@ -193,9 +172,11 @@ const DEMO_TODAY: { type: Meal['meal_type']; hour: number; items: [string, numbe
   { type: 'snack', hour: 16, items: [['Banana', 120]] },
 ];
 
-/** Past days left empty, so "days logged" and streaks look realistic. */
+/** Past days left empty, so "days logged" and streaks look realistic: a few fixed gaps this month, then roughly one day in nine. */
 const SKIPPED_DAYS = new Set([11, 19, 26]);
-const SEED_DAYS = 30;
+const isSkipped = (daysBack: number) => SKIPPED_DAYS.has(daysBack) || (daysBack > 30 && daysBack % 9 === 4);
+/** A year of history, so the Progress screen's month and year views have data. */
+const SEED_DAYS = 365;
 
 const seed = (): MockDb => {
   const db: MockDb = { nextId: 1000, users: [], profiles: {}, meals: {}, weights: {}, recommendations: {}, analyses: {} };
@@ -213,7 +194,7 @@ const seed = (): MockDb => {
     unit_system: 'metric',
   };
 
-  // A month of history, plus whatever of today's meals have already "happened".
+  // A year of history, plus whatever of today's meals have already "happened".
   const toMeal = (meal: (typeof DEMO_TODAY)[number], daysBack: number): Meal => {
     const at = daysAgoDate(daysBack, meal.hour).toISOString();
     return {
@@ -228,7 +209,7 @@ const seed = (): MockDb => {
   };
   const currentHour = new Date().getHours();
   const past = Array.from({ length: SEED_DAYS - 1 }, (_, i) => i + 1)
-    .filter((daysBack) => !SKIPPED_DAYS.has(daysBack))
+    .filter((daysBack) => !isSkipped(daysBack))
     .flatMap((daysBack) => DEMO_DAYS[(daysBack - 1) % DEMO_DAYS.length].map((meal) => toMeal(meal, daysBack)));
   // Today's demo meals are always present so the UI is full; early in the day their times are pulled earlier.
   const today = DEMO_TODAY.map((meal, i) =>
@@ -236,10 +217,13 @@ const seed = (): MockDb => {
   );
   db.meals[userId] = [...past, ...today];
 
-  // A weigh-in every three days, drifting down towards the target.
-  const weights = [70.6, 70.5, 70.1, 69.9, 69.8, 69.4, 69.3, 69.0, 68.7, 68.4];
-  db.weights[userId] = weights.map((weight, index) => {
-    const date = daysAgoDate((weights.length - 1 - index) * 3).toISOString();
+  // A weekly weigh-in for a year, drifting down from about 74.8 kg towards the target with small week-to-week wobble.
+  const WEEKS = 52;
+  db.weights[userId] = Array.from({ length: WEEKS + 1 }, (_, index) => {
+    const weeksBack = WEEKS - index;
+    const wobble = weeksBack === 0 ? 0 : Math.sin(index * 1.7) * 0.3;
+    const weight = round1(68.4 + (weeksBack / WEEKS) * 6.4 + wobble);
+    const date = daysAgoDate(weeksBack * 7).toISOString();
     return { id: db.nextId++, weight_kg: weight, date: dayOf(date), created_at: date };
   });
 
@@ -487,11 +471,11 @@ const route = (db: MockDb, req: Request): { result: Result; changed: boolean } =
     return read(ok(dailyFor(db, userId, params.date ?? dayOf(now()))));
   }
   if (method === 'GET' && path === '/api/nutrition/history/') {
-    // Oldest first. Honours from/to (YYYY-MM-DD), defaulting to the last 7 days; capped at 90.
+    // Oldest first. Honours from/to (YYYY-MM-DD), defaulting to the last 7 days; capped at a year.
     const to = params.to ?? dayOf(now());
     const from = params.from ?? dayOf(daysAgoDate(6).toISOString());
     const days: string[] = [];
-    for (let cursor = new Date(`${from}T12:00:00`); dayOf(cursor.toISOString()) <= to && days.length < 90; cursor.setDate(cursor.getDate() + 1)) {
+    for (let cursor = new Date(`${from}T12:00:00`); dayOf(cursor.toISOString()) <= to && days.length < 366; cursor.setDate(cursor.getDate() + 1)) {
       days.push(dayOf(cursor.toISOString()));
     }
     return read(ok(days.map((day) => dailyFor(db, userId, day))));
@@ -503,8 +487,13 @@ const route = (db: MockDb, req: Request): { result: Result; changed: boolean } =
   if (path === '/api/tracking/weight/') {
     if (method === 'GET') return read(ok([...weights].sort((a, b) => b.date.localeCompare(a.date))));
     if (method === 'POST') {
-      const entry: WeightEntry = { id: db.nextId++, weight_kg: num(body?.weight_kg), date: body?.date ?? dayOf(now()), created_at: now() };
-      weights.push(entry);
+      // One weigh-in per day: logging again on the same day replaces that day's entry.
+      const date = body?.date ?? dayOf(now());
+      const existing = weights.find((w) => w.date === date);
+      const entry: WeightEntry = existing
+        ? Object.assign(existing, { weight_kg: num(body?.weight_kg), created_at: now() })
+        : { id: db.nextId++, weight_kg: num(body?.weight_kg), date, created_at: now() };
+      if (!existing) weights.push(entry);
       if (db.profiles[userId]) db.profiles[userId].weight_kg = num(entry.weight_kg);
       return write(ok(entry));
     }

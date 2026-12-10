@@ -20,6 +20,44 @@ const dayLabel = (iso: string, index: number, count: number) => {
 const longDate = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
 
+const MONTH_LETTER = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
+
+/** Longer than this many days, the chart shows one bar per month instead of one per day. */
+const MONTHLY_AFTER_DAYS = 62
+
+type Bar = { key: string; value: number; label: string; detail: string }
+
+/** One bar per day. */
+const dailyBars = (days: DailyNutrition[]): Bar[] =>
+  days.map((day, index) => ({
+    key: day.date,
+    value: toNumber(day.calories_consumed),
+    label: dayLabel(day.date, index, days.length),
+    detail: longDate(day.date),
+  }))
+
+/** One bar per calendar month: the average over the days that month that have something logged. */
+const monthlyBars = (days: DailyNutrition[]): Bar[] => {
+  const months = new Map<string, { sum: number; logged: number; date: Date }>()
+  days.forEach((day) => {
+    const date = new Date(`${day.date}T12:00:00`)
+    const key = `${date.getFullYear()}-${date.getMonth()}`
+    const entry = months.get(key) ?? { sum: 0, logged: 0, date }
+    const kcal = toNumber(day.calories_consumed)
+    if (kcal > 0) {
+      entry.sum += kcal
+      entry.logged += 1
+    }
+    months.set(key, entry)
+  })
+  return [...months.entries()].map(([key, { sum, logged, date }]) => ({
+    key,
+    value: logged ? sum / logged : 0,
+    label: MONTH_LETTER[date.getMonth()],
+    detail: `${date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}, daily average`,
+  }))
+}
+
 /** Calories eaten per day against the goal (dashed line). Over-goal days use the warning colour. Tap a bar for its numbers. */
 const CaloriesChartCard = ({ days }: { days: DailyNutrition[] }) => {
   const { colors } = useTheme()
@@ -29,27 +67,30 @@ const CaloriesChartCard = ({ days }: { days: DailyNutrition[] }) => {
   const [selected, setSelected] = useState<number | null>(null)
 
   const goal = toNumber(days[days.length - 1]?.calorie_goal)
-  const values = days.map((day) => toNumber(day.calories_consumed))
+  const monthly = days.length > MONTHLY_AFTER_DAYS
+  const bars = monthly ? monthlyBars(days) : dailyBars(days)
+  const values = bars.map((bar) => bar.value)
   const maxValue = Math.max(goal * 1.25, ...values.map((v) => v * 1.1), 500)
-  const count = Math.max(days.length, 1)
+  const count = Math.max(bars.length, 1)
   const slot = width / count
-  const barWidth = Math.max(4, Math.min(28, slot * (count <= 7 ? 0.55 : 0.6)))
+  const barWidth = Math.max(4, Math.min(28, slot * (count <= 12 ? 0.55 : 0.6)))
   const gap = Math.max(2, slot - barWidth)
 
-  const data = days.map((day, index) => {
-    const value = values[index]
-    const over = goal > 0 && value > goal * 1.1
+  const data = bars.map((bar, index) => {
+    const over = goal > 0 && bar.value > goal * 1.1
     return {
-      value,
-      label: dayLabel(day.date, index, days.length),
+      value: bar.value,
+      label: bar.label,
       frontColor: selected === index ? colors.onSurface : over ? colors.warning : colors.primary,
     }
   })
 
-  const focus = selected !== null ? days[selected] : undefined
+  const focus = selected !== null ? bars[selected] : undefined
   const summary = focus
-    ? `${longDate(focus.date)} · ${Math.round(toNumber(focus.calories_consumed)).toLocaleString()} kcal`
-    : `Goal ${Math.round(goal).toLocaleString()} kcal a day`
+    ? `${focus.detail} · ${Math.round(focus.value).toLocaleString()} kcal`
+    : monthly
+      ? `Daily average per month · goal ${Math.round(goal).toLocaleString()} kcal`
+      : `Goal ${Math.round(goal).toLocaleString()} kcal a day`
 
   return (
     <Card>
@@ -66,11 +107,11 @@ const CaloriesChartCard = ({ days }: { days: DailyNutrition[] }) => {
         style={styles.chart}
         onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
         accessible
-        accessibilityLabel={`Calories per day over ${days.length} days. ${values.filter((v) => goal > 0 && v > goal * 1.1).length} days over goal.`}
+        accessibilityLabel={monthly ? `Average daily calories for each of the last ${bars.length} months.` : `Calories per day over ${days.length} days. ${values.filter((v) => goal > 0 && v > goal * 1.1).length} days over goal.`}
       >
-        {width > 0 && days.length > 0 && (
+        {width > 0 && bars.length > 0 && (
           <BarChart
-            key={`${days.length}-${width}`}
+            key={`${bars.length}-${monthly}-${width}`}
             data={data}
             width={width}
             height={CHART_HEIGHT}

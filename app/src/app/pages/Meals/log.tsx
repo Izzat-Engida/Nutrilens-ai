@@ -9,10 +9,18 @@ import { toNumber } from '@/store/utils/nutritionEstimate'
 import FoodPicker from '@/components/FoodPicker'
 import { GENERIC_FOOD, findFood, nutritionForPortion, type NutritionPer100g } from '@/store/utils/foodNutrition'
 import { Search } from 'lucide-react-native'
+import { daysAgo } from '@/store/utils/dates'
+import { consumedAtFor } from '@/store/utils/mealTime'
 import { radius, fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 import { useFloatingNavInset } from '@/components/FloatingTabBar'
 
 const UNITS = ['g', 'serving', 'piece', 'cup'] as const
+
+/** How far back a meal can be logged from this screen. */
+const PAST_DAYS = 7
+
+const dayChipLabel = (iso: string, index: number) =>
+  index === 0 ? 'Today' : index === 1 ? 'Yesterday' : new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })
 
 const LogMeal = () => {
   const { colors } = useTheme()
@@ -21,7 +29,10 @@ const LogMeal = () => {
   const router = useRouter()
   const [createMeal, { isLoading }] = useCreateMealMutation()
   // Home's "Log a meal" buttons pass the meal type; otherwise guess from the time.
-  const params = useLocalSearchParams<{ mealType?: string }>()
+  const params = useLocalSearchParams<{ mealType?: string; date?: string }>()
+  const dayOptions = Array.from({ length: PAST_DAYS }, (_, index) => daysAgo(index))
+  // The Meals page's "Add" on an earlier day passes that day; otherwise today.
+  const [day, setDay] = useState(() => (params.date && dayOptions.includes(params.date) ? params.date : dayOptions[0]))
   const [mealType, setMealType] = useState<MealType>(
     () => mealTypes.find((option) => option.value === params.mealType)?.value ?? mealTypeForNow(),
   )
@@ -76,6 +87,7 @@ const LogMeal = () => {
     try {
       await createMeal({
         meal_type: mealType,
+        consumed_at: consumedAtFor(day, mealType, dayOptions[0]),
         notes,
         items: [
           {
@@ -100,6 +112,23 @@ const LogMeal = () => {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: navInset }]}>
           <Text style={styles.title}>Log a meal</Text>
+          <Text style={styles.label}>Day</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayRow} accessibilityRole="radiogroup" accessibilityLabel="Day">
+            {dayOptions.map((option, index) => {
+              const selected = option === day
+              return (
+                <TouchableOpacity
+                  key={option}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected }}
+                  onPress={() => setDay(option)}
+                  style={[styles.unitChip, selected && styles.unitChipSelected]}
+                >
+                  <Text style={[styles.unitText, selected && styles.unitTextSelected]}>{dayChipLabel(option, index)}</Text>
+                </TouchableOpacity>
+              )
+            })}
+          </ScrollView>
           <Text style={styles.label}>Meal type</Text>
           <MealTypeSelector mealType={mealType} onSelect={setMealType} />
           <Text style={styles.label}>Food</Text>
@@ -178,6 +207,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   label: { marginTop: 16, marginBottom: 8, fontFamily: fonts.bold, color: colors.onSurfaceVariant },
   input: {
     backgroundColor: colors.card,
+    color: colors.onSurface,
+    fontFamily: fonts.regular,
+    fontSize: 16,
     borderRadius: radius.md,
     paddingHorizontal: 14,
     height: 50,
@@ -185,6 +217,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.outlineVariant,
   },
   unitRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  dayRow: { gap: 8, paddingRight: 8 },
   unitChip: {
     backgroundColor: colors.card,
     borderColor: colors.outline,
@@ -212,7 +245,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   row: { flexDirection: 'row', gap: 10 },
   half: { flex: 1 },
   third: { flex: 1 },
-  error: { color: colors.error, marginTop: 12, textAlign: 'center' },
+  error: { color: colors.error, fontFamily: fonts.regular, fontSize: 14, marginTop: 12, textAlign: 'center' },
   button: {
     backgroundColor: colors.primary,
     borderRadius: 16,

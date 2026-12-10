@@ -5,6 +5,10 @@ import Svg, { Path } from 'react-native-svg'
 import { useGetWeightProgressQuery } from '@/store/tracking/trackingApi'
 import { toNumber } from '@/store/utils/nutritionEstimate'
 import Card from '@/components/ui/Card'
+import PressableScale from '@/components/ui/PressableScale'
+import LogWeightSheet from '@/components/LogWeightSheet'
+import { useWeightUnit } from '@/hooks/useWeightUnit'
+import { formatWeight } from '@/store/utils/units'
 import { fonts, spacing, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 
 const SPARK_HEIGHT = 28
@@ -17,6 +21,8 @@ const WeightTile = () => {
   const router = useRouter()
   const { data } = useGetWeightProgressQuery()
   const [width, setWidth] = useState(0)
+  const [logging, setLogging] = useState(false)
+  const unit = useWeightUnit()
 
   const history = [...(data?.history ?? [])].sort((a, b) => a.date.localeCompare(b.date))
   const points = history.slice(-10).map((entry) => toNumber(entry.weight_kg))
@@ -40,17 +46,17 @@ const WeightTile = () => {
   }
 
   const changeText =
-    change === null ? 'Log weekly to see a trend' : Math.abs(change) < 0.05 ? 'No change this week' : `${change > 0 ? '+' : '−'}${Math.abs(change).toFixed(1)} kg this week`
+    change === null ? 'Log weekly to see a trend' : Math.abs(change) < 0.05 ? 'No change this week' : `${formatWeight(change, unit, { signed: true })} vs last week`
 
   return (
     <Card
       style={styles.card}
       onPress={() => router.push('/pages/Insights')}
-      accessibilityLabel={`Weight ${current ? `${current.toFixed(1)} kilograms` : 'not logged'}. ${changeText}. Open progress`}
+      accessibilityLabel={`Weight ${current ? formatWeight(current, unit) : 'not logged'}. ${changeText}. Open progress`}
     >
       <Text style={styles.title}>Weight</Text>
-      <Text style={styles.big}>{current ? current.toFixed(1) : '–'}</Text>
-      <Text style={styles.unit}>kg</Text>
+      <Text style={styles.big}>{current ? formatWeight(current, unit, { withUnit: false }) : '–'}</Text>
+      <Text style={styles.unit}>{unit}</Text>
       <View style={styles.spark} onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}>
         {path ? (
           <Svg width={width} height={SPARK_HEIGHT}>
@@ -61,6 +67,10 @@ const WeightTile = () => {
       <Text style={[styles.change, change !== null && styles.changeActive]} numberOfLines={2}>
         {changeText}
       </Text>
+      <PressableScale accessibilityRole="button" accessibilityLabel="Log today's weight" onPress={() => setLogging(true)} style={styles.logButton}>
+        <Text style={styles.logText}>Log weight</Text>
+      </PressableScale>
+      <LogWeightSheet visible={logging} onClose={() => setLogging(false)} />
     </Card>
   )
 }
@@ -107,5 +117,18 @@ const createStyles = (colors: ThemeColors) =>
     },
     changeActive: {
       color: colors.success,
+    },
+    logButton: {
+      alignItems: 'center',
+      backgroundColor: colors.primaryContainer,
+      borderRadius: 20,
+      justifyContent: 'center',
+      marginTop: spacing.md,
+      minHeight: 40,
+    },
+    logText: {
+      color: colors.onPrimaryContainer,
+      fontFamily: fonts.semibold,
+      fontSize: 14,
     },
   })
