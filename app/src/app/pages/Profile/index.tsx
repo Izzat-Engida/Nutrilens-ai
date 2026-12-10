@@ -3,10 +3,9 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronRight, LogOut, Target, UserRound, type LucideIcon } from 'lucide-react-native';
-import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { logout } from '@/store/auth/authSlice';
+import { useAppSelector } from '@/store/hooks';
 import { useGetProfileQuery } from '@/store/onboarding/profileApi';
-import { clearOnboarding } from '@/store/onboarding/onboardingSlice';
+import { useSignOut } from '@/hooks/useSignOut';
 import { useGetDailyNutritionQuery } from '@/store/nutrition/nutritionApi';
 import { toNumber } from '@/store/utils/nutritionEstimate';
 import { userInitials } from '@/store/utils/dates';
@@ -65,7 +64,6 @@ export default function Profile() {
   const styles = useThemedStyles(createStyles);
   const navInset = useFloatingNavInset();
   const router = useRouter();
-  const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.auth.user);
   const { data: profile } = useGetProfileQuery();
   const { data: nutrition } = useGetDailyNutritionQuery();
@@ -76,17 +74,14 @@ export default function Profile() {
   const target = profile?.target_weight_kg ? `target ${formatWeight(toNumber(profile.target_weight_kg), unit)}` : undefined;
   const goalsDetail = [goalLabel, target].filter(Boolean).join(', ') || 'Set your goal and activity';
 
+  const signOutNow = useSignOut();
   const signOut = () =>
     Alert.alert('Log out?', 'You will need to sign in again to see your meals.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Log out',
         style: 'destructive',
-        onPress: () => {
-          dispatch(clearOnboarding());
-          dispatch(logout());
-          router.replace('/(auth)/sign-in');
-        },
+        onPress: signOutNow,
       },
     ]);
 

@@ -68,6 +68,14 @@ export const authApi = apiSlice.injectEndpoints({
       }),
       invalidatesTags: ['Account'],
     }),
+    /** Revokes this device's refresh token on the server. */
+    revokeSession: builder.mutation<void, { refresh: string }>({
+      query: (body) => ({
+        url: '/api/accounts/logout/',
+        method: 'POST',
+        body,
+      }),
+    }),
     deleteAccount: builder.mutation<void, void>({
       query: () => ({
         url: '/api/accounts/account/',
@@ -98,6 +106,7 @@ export const {
   useLoginMutation,
   useSignupMutation,
   useUpdateAccountMutation,
+  useRevokeSessionMutation,
   useDeleteAccountMutation,
   useRequestPasswordResetMutation,
   useConfirmPasswordResetMutation,

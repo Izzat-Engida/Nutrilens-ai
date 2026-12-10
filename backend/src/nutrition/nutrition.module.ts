@@ -15,5 +15,7 @@ import { NutritionService } from './nutrition.service.js';
   imports: [TypeOrmModule.forFeature([Meal, MealItem, Profile]), TimeModule],
   controllers: [NutritionController],
   providers: [NutritionService],
+  // Recommendations read today's totals through the service.
+  exports: [NutritionService],
 })
 export class NutritionModule {}

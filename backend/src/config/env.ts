@@ -42,6 +42,9 @@ export const envSchema = z
     JWT_REFRESH_TTL: z.string().default('30d'),
     JWT_REFRESH_ABSOLUTE_TTL: z.string().default('90d'),
 
+    // Where meal photos are kept in development (local disk). Production: object storage (phase 8).
+    UPLOAD_DIR: z.string().min(1).default('data/uploads'),
+
     // The page a password reset email links to (it gets ?token=…, asks for the new
     // password and posts both). Must be http(s): email clients don't open app schemes.
     // Production: an https App Link that opens the app.

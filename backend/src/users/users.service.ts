@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { isUniqueViolation } from '../common/database-errors.js';
 import { ValidationFailedException } from '../common/pipes/validation.pipe.js';
+import { ImageStorage } from '../storage/image-storage.js';
 import { User } from './user.entity.js';
 import { normalizeEmail, splitFullName } from './user.mapper.js';
 
@@ -28,6 +29,7 @@ export class UsersService {
   constructor(
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly tokens: TokenService,
+    private readonly images: ImageStorage,
   ) {}
 
   findById(id: number) {
@@ -103,10 +105,12 @@ export class UsersService {
 
   /**
    * Deletes the account. Signs every device out first; the user's own data
-   * (profile, meals, weights, …) goes with the row through ON DELETE CASCADE.
+   * (profile, meals, weights, scans, …) goes with the row through ON DELETE
+   * CASCADE, and their meal photos are deleted from storage.
    */
   async remove(id: number) {
     await this.tokens.revokeAll(String(id));
     await this.users.delete({ id });
+    await this.images.removeUserImages(id);
   }
 }

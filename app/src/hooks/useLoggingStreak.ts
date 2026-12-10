@@ -12,7 +12,7 @@ const WINDOW_DAYS = 30
 export const useLoggingStreak = () => {
   const { data: meals = [] } = useGetMealsQuery({ from: daysAgo(WINDOW_DAYS), to: isoDate() })
   return useMemo(() => {
-    const days = new Set(meals.map((meal) => meal.consumed_at.slice(0, 10)))
+    const days = new Set(meals.map((meal) => isoDate(new Date(meal.consumed_at))))
     const start = days.has(daysAgo(0)) ? 0 : 1
     let streak = 0
     for (let offset = start; offset < WINDOW_DAYS; offset += 1) {

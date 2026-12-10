@@ -1,16 +1,23 @@
+import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
 import { apiSlice } from '../api/apiSlice';
 import type { FoodAnalysis } from '../types';
+import { photoFormData } from './photoUpload';
 
 export const foodAnalysisApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     analyzeFood: builder.mutation<FoodAnalysis, string>({
-      // The mock backend only needs the local photo URI. A real server will
-      // take the image as multipart/form-data (field "image").
-      query: (uri) => ({
-        url: '/api/food-analysis/analyze/',
-        method: 'POST',
-        body: { image_uri: uri },
-      }),
+      // Takes the local photo URI and uploads the photo as multipart/form-data
+      // (field "image"). Reading the photo is async, hence queryFn.
+      async queryFn(uri, _api, _extraOptions, baseQuery) {
+        let body: FormData;
+        try {
+          body = await photoFormData(uri);
+        } catch {
+          return { error: { status: 'CUSTOM_ERROR', error: "Couldn't read the photo." } as FetchBaseQueryError };
+        }
+        const result = await baseQuery({ url: '/api/food-analysis/analyze/', method: 'POST', body });
+        return result.error ? { error: result.error as FetchBaseQueryError } : { data: result.data as FoodAnalysis };
+      },
       invalidatesTags: ['FoodAnalysis'],
     }),
     getFoodAnalysisHistory: builder.query<FoodAnalysis[], void>({

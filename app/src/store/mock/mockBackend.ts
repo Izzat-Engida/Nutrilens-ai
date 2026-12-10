@@ -18,6 +18,7 @@ import type { DailyNutrition, FoodAnalysis, Meal, MealItem, Recommendation, Weig
 import type { ProfileData } from '../onboarding/profileApi';
 import { FOODS } from '../utils/foodNutrition';
 import { dailyTargetsFor } from '../utils/dailyTargets';
+import { isoDate } from '../utils/dates';
 
 // Bump the version when the demo seed changes so existing installs pick it up.
 const STORAGE_KEY = 'nutrilens.mockdb.v5';
@@ -42,7 +43,8 @@ type Result = { data: unknown } | { error: FetchBaseQueryError };
 const ok = (data: unknown): Result => ({ data });
 const fail = (status: number, data: unknown = {}): Result => ({ error: { status, data } });
 const now = () => new Date().toISOString();
-const dayOf = (iso: string) => iso.slice(0, 10);
+/** The local day of an ISO time (the API counts days in the user's zone too). */
+const dayOf = (iso: string) => isoDate(new Date(iso));
 const num = (value: unknown) => {
   const parsed = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(parsed) ? parsed : 0;
@@ -377,6 +379,9 @@ const route = (db: MockDb, req: Request): { result: Result; changed: boolean } =
   }
   if (method === 'POST' && path === '/api/accounts/password-reset/') {
     return read(ok({ message: 'If an account exists for this email, a reset link has been sent.' }));
+  }
+  if (method === 'POST' && path === '/api/accounts/logout/') {
+    return read(ok(null));
   }
   if (method === 'POST' && path === '/api/accounts/password-reset/confirm/') {
     return read(ok({ message: 'Password updated.' }));

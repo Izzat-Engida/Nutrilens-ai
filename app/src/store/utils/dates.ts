@@ -1,5 +1,12 @@
-export const isoDate = (value: Date = new Date()) =>
-  value.toISOString().slice(0, 10);
+/**
+ * The device's local calendar day as `YYYY-MM-DD`. Not `toISOString()`, which
+ * is the UTC day: in Addis Ababa (UTC+3) a meal at 00:30 would land on the
+ * previous day. The API counts days the same way (it gets X-Timezone).
+ */
+export const isoDate = (value: Date = new Date()) => {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+};
 
 export const daysAgo = (count: number) => {
   const date = new Date();

@@ -1,6 +1,6 @@
 import { PasswordHasher } from '@nestjs/authentication';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
@@ -39,17 +39,22 @@ export class FakeClock extends Clock {
  * The real app on a fresh in-memory database, with a cheap password hash
  * (the default costs ~0.3 s per hash), a recording mailer and a settable clock.
  */
-export const createTestApp = async () => {
+export const createTestApp = async (
+  options: {
+    override?: (builder: TestingModuleBuilder) => TestingModuleBuilder;
+  } = {},
+) => {
   const mailer = new FakeMailer();
   const clock = new FakeClock();
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+  let builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(Clock)
     .useValue(clock)
     .overrideProvider(PasswordHasher)
     .useValue(new PasswordHasher({ logN: 10 }))
     .overrideProvider(Mailer)
-    .useValue(mailer)
-    .compile();
+    .useValue(mailer);
+  if (options.override) builder = options.override(builder);
+  const moduleRef = await builder.compile();
   const app = configureApp(
     moduleRef.createNestApplication<NestExpressApplication>({ logger: false }),
   );

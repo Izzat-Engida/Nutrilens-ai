@@ -13,11 +13,15 @@ import { TimeZoneMiddleware } from './common/middleware/time-zone.middleware.js'
 import { createValidationPipe } from './common/pipes/validation.pipe.js';
 import { type Env, parseEnv } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
+import { FoodAnalysisModule } from './food-analysis/food-analysis.module.js';
+import { FoodsModule } from './foods/foods.module.js';
 import { HealthModule } from './health/health.module.js';
 import { MealsModule } from './meals/meals.module.js';
 import { NutritionModule } from './nutrition/nutrition.module.js';
 import { ProfileModule } from './profile/profile.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
+import { RecommendationsModule } from './recommendations/recommendations.module.js';
+import { TrackingModule } from './tracking/tracking.module.js';
 import { UsersModule } from './users/users.module.js';
 
 @Module({
@@ -53,7 +57,10 @@ import { UsersModule } from './users/users.module.js';
     ProfileModule,
     MealsModule,
     NutritionModule,
-    // More feature modules are added phase by phase (docs/backend-plan.md §6).
+    TrackingModule,
+    FoodsModule,
+    FoodAnalysisModule,
+    RecommendationsModule,
   ],
   providers: [
     // Registered as providers (not app.useGlobal*) so e2e tests get them too.

@@ -10,17 +10,46 @@ export interface StoredAuthSession {
   user: User;
 }
 
-const canUseSecureStore = Platform.OS !== 'web';
+/**
+ * Where the signed-in session is kept between launches: the device keychain
+ * (SecureStore) on Android/iOS, localStorage on web. Browsers can block
+ * storage (private windows, cleared site data), so web access never throws;
+ * the user just signs in again.
+ */
+const webStorage = {
+  get: () => {
+    try {
+      return globalThis.localStorage?.getItem(AUTH_STORAGE_KEY) ?? null;
+    } catch {
+      return null;
+    }
+  },
+  set: (value: string) => {
+    try {
+      globalThis.localStorage?.setItem(AUTH_STORAGE_KEY, value);
+    } catch {
+      // Storage unavailable: the session lasts until the tab closes.
+    }
+  },
+  remove: () => {
+    try {
+      globalThis.localStorage?.removeItem(AUTH_STORAGE_KEY);
+    } catch {
+      // Nothing stored.
+    }
+  },
+};
+
+const isWeb = Platform.OS === 'web';
 
 export const saveAuthSession = async (session: StoredAuthSession) => {
-  if (!canUseSecureStore) return;
-  await SecureStore.setItemAsync(AUTH_STORAGE_KEY, JSON.stringify(session));
+  const value = JSON.stringify(session);
+  if (isWeb) webStorage.set(value);
+  else await SecureStore.setItemAsync(AUTH_STORAGE_KEY, value);
 };
 
 export const restoreAuthSession = async (): Promise<StoredAuthSession | null> => {
-  if (!canUseSecureStore) return null;
-
-  const storedSession = await SecureStore.getItemAsync(AUTH_STORAGE_KEY);
+  const storedSession = isWeb ? webStorage.get() : await SecureStore.getItemAsync(AUTH_STORAGE_KEY);
   if (!storedSession) return null;
 
   try {
@@ -41,6 +70,6 @@ export const restoreAuthSession = async (): Promise<StoredAuthSession | null> =>
 };
 
 export const clearAuthSession = async () => {
-  if (!canUseSecureStore) return;
-  await SecureStore.deleteItemAsync(AUTH_STORAGE_KEY);
+  if (isWeb) webStorage.remove();
+  else await SecureStore.deleteItemAsync(AUTH_STORAGE_KEY);
 };

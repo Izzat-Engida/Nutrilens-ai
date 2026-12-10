@@ -1,11 +1,10 @@
 import { useRouter } from 'expo-router'
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
+import { useSelector } from 'react-redux'
 import { RootState } from '@/store'
 import { useLazyGetProfileQuery } from '@/store/onboarding/profileApi'
-import { logout } from '@/store/auth/authSlice'
-import { clearOnboarding } from '@/store/onboarding/onboardingSlice'
+import { useSignOut } from '@/hooks/useSignOut'
 import { describeApiError, errorStatus } from '@/store/utils/errors'
 import Button from '@/components/ui/Button'
 import { fonts, spacing, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
@@ -14,7 +13,6 @@ const Index = () => {
   const { colors } = useTheme()
   const styles = useThemedStyles(createStyles)
   const router = useRouter()
-  const dispatch = useDispatch()
   const { accessToken, isRestoring } = useSelector((state: RootState) => state.auth)
   const [getProfile] = useLazyGetProfileQuery()
   const checkedToken = useRef<string | null | undefined>(undefined)
@@ -67,11 +65,7 @@ const Index = () => {
     fetchProfile()
   }
 
-  const signOut = () => {
-    dispatch(clearOnboarding())
-    dispatch(logout())
-    router.replace('/(auth)/sign-in')
-  }
+  const signOut = useSignOut()
 
   if (errorMessage) {
     return (

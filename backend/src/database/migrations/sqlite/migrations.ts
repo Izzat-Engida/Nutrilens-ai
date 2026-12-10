@@ -2,6 +2,8 @@ import type { MigrationInterface } from 'typeorm';
 import { UsersAndAuth1796898592362 } from './1796898592362-UsersAndAuth.js';
 import { ProfilesAndWeights1796899018121 } from './1796899018121-ProfilesAndWeights.js';
 import { MealsAndItems1796899404148 } from './1796899404148-MealsAndItems.js';
+import { FoodsScansTips1796900342216 } from './1796900342216-FoodsScansTips.js';
+import { SeedFoods1796900343216 } from './1796900343216-SeedFoods.js';
 
 /**
  * SQLite migrations, oldest first. After `npm run migration:generate`, import
@@ -11,4 +13,6 @@ export const sqliteMigrations: (new () => MigrationInterface)[] = [
   UsersAndAuth1796898592362,
   ProfilesAndWeights1796899018121,
   MealsAndItems1796899404148,
+  FoodsScansTips1796900342216,
+  SeedFoods1796900343216,
 ];

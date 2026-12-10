@@ -62,7 +62,9 @@ authPersistenceMiddleware.startListening({
 
 authPersistenceMiddleware.startListening({
   actionCreator: logout,
-  effect: async () => {
+  effect: async (_action, listenerApi) => {
+    // Drop every cached response, so the next account never sees this one's data.
+    listenerApi.dispatch(apiSlice.util.resetApiState());
     try {
       await clearAuthSession();
     } catch (error) {
