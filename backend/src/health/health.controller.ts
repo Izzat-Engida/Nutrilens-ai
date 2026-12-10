@@ -1,10 +1,12 @@
 import { Controller, Get } from '@nestjs/common';
+import { Public } from '@nestjs/authentication';
 import { ApiTags } from '@nestjs/swagger';
 import {
   HealthCheck,
   HealthCheckService,
   TypeOrmHealthIndicator,
 } from '@nestjs/terminus';
+import { SkipThrottle } from '@nestjs/throttler';
 
 /**
  * Probes for the host platform, outside the `/api` prefix.
@@ -12,6 +14,8 @@ import {
  * - /ready: it can serve requests (the database answers).
  */
 @ApiTags('health')
+@Public()
+@SkipThrottle()
 @Controller()
 export class HealthController {
   constructor(

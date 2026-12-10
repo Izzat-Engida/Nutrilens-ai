@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Module, Post } from '@nestjs/common';
+import { Public } from '@nestjs/authentication';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { Type } from 'class-transformer';
@@ -29,6 +30,7 @@ class ProbeDto {
   items: ItemDto[];
 }
 
+@Public()
 @Controller('probe')
 class ProbeController {
   @Post()

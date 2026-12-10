@@ -4,11 +4,9 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import type { Env } from './config/env.js';
 
-
 export const configureApp = (app: NestExpressApplication) => {
   const config = app.get<ConfigService<Env, true>>(ConfigService);
 
-  // Every route lives under /api (matching the app's URLs); probes stay at the root.
   app.setGlobalPrefix('api', { exclude: ['health', 'ready'] });
 
   app.use(helmet());

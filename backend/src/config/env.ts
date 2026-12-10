@@ -1,10 +1,6 @@
 import { z } from 'zod';
 import { isValidTimeZone } from '../common/time-zone.js';
 
-/**
- * Every environment variable the API reads. Checked once at startup, so a
- * missing or malformed value stops the app before it serves a request.
- */
 export const envSchema = z
   .object({
     NODE_ENV: z
@@ -33,6 +29,25 @@ export const envSchema = z
       .string()
       .refine(isValidTimeZone, 'must be an IANA time zone')
       .default('Africa/Addis_Ababa'),
+
+    // Signs access tokens (HS256). At least 32 bytes: `openssl rand -base64 32`.
+    JWT_ACCESS_SECRET: z
+      .string()
+      .refine(
+        (value) => Buffer.byteLength(value) >= 32,
+        'must be at least 32 bytes (openssl rand -base64 32)',
+      ),
+    JWT_ACCESS_TTL: z.string().default('15m'),
+    // One refresh token's life, and the most a sign-in can be extended by refreshing.
+    JWT_REFRESH_TTL: z.string().default('30d'),
+    JWT_REFRESH_ABSOLUTE_TTL: z.string().default('90d'),
+
+    // The page a password reset email links to (it gets ?token=…, asks for the new
+    // password and posts both). Must be http(s): email clients don't open app schemes.
+    // Production: an https App Link that opens the app.
+    PASSWORD_RESET_URL: z
+      .url({ protocol: /^https?$/, message: 'must be an http(s) URL' })
+      .default('http://localhost:8081/reset-password'),
   })
   .refine((env) => env.DB_TYPE !== 'postgres' || Boolean(env.DATABASE_URL), {
     path: ['DATABASE_URL'],

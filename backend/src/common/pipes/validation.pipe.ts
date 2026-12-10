@@ -4,7 +4,6 @@ import {
   type ValidationError,
 } from '@nestjs/common';
 
-
 export type FieldErrors = Record<string, string[]>;
 
 export class ValidationFailedException extends BadRequestException {
@@ -12,7 +11,6 @@ export class ValidationFailedException extends BadRequestException {
     super(fields);
   }
 }
-
 
 export const flattenValidationErrors = (
   errors: ValidationError[],
@@ -30,7 +28,6 @@ export const flattenValidationErrors = (
   }
   return fields;
 };
-
 
 export const createValidationPipe = () =>
   new ValidationPipe({

@@ -22,7 +22,7 @@ If a route, field name or status code differs from the mock, the frontend breaks
 | Dev database | SQLite (file `dev.db`) | Requested; zero setup |
 | Prod database | PostgreSQL | Requested |
 | Validation | class-validator DTOs + a global `ValidationPipe` | Nest standard; DTO per use case |
-| Auth | `@nestjs/jwt` + `passport-jwt`, passwords hashed with argon2 | Access and refresh tokens, as the app already stores both |
+| Auth | `@nestjs/authentication` (first-party): JWT access + rotating refresh tokens, scrypt password hashes | Timing-safe sign-in, refresh-token reuse detection and password reset built in |
 | Config | `@nestjs/config`, env checked with zod at startup | Fails fast on missing env |
 | Health | `@nestjs/terminus`: `GET /health` (process up), `GET /ready` (database answers) | Outside the `/api` prefix, for the host platform |
 | Uploads | Multer (`@nestjs/platform-express`), local disk in dev | Scan photos |
@@ -131,7 +131,7 @@ test/                        e2e specs
 | POST | `password-reset/` | public | Always returns the same message (no account enumeration). Creates a hashed one-time token, valid 1 hour. |
 | POST | `password-reset/confirm/` | public | `{ token, password, password_confirmation }`. Revokes all refresh tokens. |
 
-Tokens: access JWT 15 min, refresh token 30 days, stored hashed. Email sending goes through a `MailService` interface: logs the reset link to the console in dev, real provider later.
+Tokens: access JWT 15 min, refresh token 30 days (a sign-in can be extended to 90 days at most), stored hashed. Email goes through the `Mailer` class: logs the reset link to the console in dev, real provider later. The reset link must be http(s): in dev it points at the Expo web app (`http://localhost:8081/reset-password`), in production at an https App Link; the app needs a reset-password screen (phase 7).
 
 ### profile (`/api/accounts/profile/`)
 
@@ -206,12 +206,12 @@ Built behind a `FoodRecognizer` interface:
 Each phase ends with passing tests and working Swagger docs.
 
 1. ✅ **Scaffold** (done 2026-12-10). `backend/` NestJS 12 project, env validation, TypeORM on SQLite with migration setup, `/api` prefix with trailing slashes accepted, global `ValidationPipe` + `HttpExceptionFilter` producing the app's error shapes, request-id/logging and time-zone middleware, helmet, CORS, Swagger at `/api/docs`, `/health` + `/ready`. 12 tests.
-2. **Auth and account.** User/RefreshToken/PasswordReset entities, register, login, refresh, logout, account update/delete, password reset with console mailer, global JWT guard with `@Public()`, `@CurrentUser()`, throttling on auth routes. Check `@nestjs/authentication` first (timing-safe password checks) and use it if it can produce the app's token/response shapes. E2E tests.
+2. ✅ **Auth and account** (done 2026-12-10). `@nestjs/authentication` 1.0: global guard (every route needs a bearer token unless `@Public()`), `@CurrentUser()`, scrypt password hashing with a random salt per password, timing-safe sign-in, 15-minute JWT access tokens, rotating 30-day refresh tokens (90-day maximum per sign-in) with reuse detection, single-use 1-hour password reset links. Our side: `users/` (User entity, UsersService, account controller), `auth/` (AuthService, AuthController, JWT provider, reset handler, TypeORM store for refresh/reset tokens), `mail/` (console mailer for development), `rate-limit/` (120/min per user, 10/min per IP on each auth route). Reset links must be http(s) (`PASSWORD_RESET_URL`). Tests: the package's store contract suite (with concurrency) and e2e for every route.
 3. **Profile and targets.** Profile model and routes, port `dailyTargetsFor` and its tests, timezone on user, date helpers.
 4. **Meals and nutrition.** Meal/MealItem models, meal CRUD with transactional item replace, nutrition daily/summary/history with grouped queries. E2E tests including time-zone edge cases (meal at 00:30 local).
 5. **Weight tracking.** Weight entries with one-per-day upsert, progress calculation, profile weight sync.
 6. **Recommendations, food analysis, foods.** Rule-based engine, file upload + `MockRecognizer`, confirm flow, Food table seed and search.
-7. **Seed and connect the app.** A seed command (`npm run seed`) creates the demo account (`demo@nutrilens.app` / `password123`) with the same year of meals and weights as the mock. In the app: replace `mockBaseQuery` with `fetchBaseQuery` + automatic token refresh, `EXPO_PUBLIC_API_URL`, send scan photos as `FormData`, switch `isoDate()` to local dates, send `X-Timezone` on every request, and keep the login on web too (`authStorage.ts` currently saves the session only on native; use `localStorage` on web). Keep the mock available behind a flag for offline UI work.
+7. **Seed and connect the app.** A seed command (`npm run seed`) creates the demo account (`demo@nutrilens.app` / `password123`) with the same year of meals and weights as the mock. In the app: replace `mockBaseQuery` with `fetchBaseQuery` + automatic token refresh, `EXPO_PUBLIC_API_URL`, send scan photos as `FormData`, switch `isoDate()` to local dates, send `X-Timezone` on every request, add the reset-password screen (`/reset-password?token=…` → `password-reset/confirm/`), and keep the login on web too (`authStorage.ts` currently saves the session only on native; use `localStorage` on web). Keep the mock available behind a flag for offline UI work.
 8. **Production readiness.** Postgres baseline migration (`DB_TYPE=postgres`), Dockerfile + `docker-compose.yml` (api + postgres), CI running lint, unit and e2e tests against Postgres, structured logging, real mail provider, image storage. Hosting choice decided then.
 
 Later, separate from this plan: real food recognition, LLM insights, Google sign-in, barcode lookup.

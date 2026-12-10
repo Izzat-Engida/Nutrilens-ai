@@ -1,32 +1,42 @@
 import { mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
 import type { DataSourceOptions, LogLevel } from 'typeorm';
 import type { Env } from '../config/env.js';
+import { postgresMigrations } from './migrations/postgres/migrations.js';
+import { sqliteMigrations } from './migrations/sqlite/migrations.js';
 
-/** Compiled migrations for the active database (`dist/database/migrations/<sqlite|postgres>`). */
-const migrationsFor = (dbType: Env['DB_TYPE']) => [
-  join(import.meta.dirname, 'migrations', dbType, '*.js'),
-];
+export type DatabaseEnv = Pick<
+  Env,
+  'NODE_ENV' | 'DB_TYPE' | 'DATABASE_FILE' | 'DATABASE_URL'
+>;
 
 /**
  * One place that turns env into TypeORM options, shared by the Nest app and the
  * TypeORM CLI so both always talk to the same database.
  *
  * Migration SQL is specific to each database, so SQLite and PostgreSQL keep
- * their own migration folders. See docs/backend-plan.md, "SQLite now, Postgres later".
+ * their own migration lists. They are listed as classes rather than found by a
+ * file glob, so the app, the CLI and the tests (which run the .ts sources) all
+ * load the same ones. See docs/backend-plan.md, "SQLite now, Postgres later".
  */
-export const databaseOptions = (env: Env): DataSourceOptions => {
+export const databaseOptions = (env: DatabaseEnv): DataSourceOptions => {
   const common = {
     synchronize: false,
-    migrations: migrationsFor(env.DB_TYPE),
     migrationsRun: true,
+    // Not 'error': expected failures (a duplicate email) are handled, and
+    // unexpected ones are logged once by HttpExceptionFilter.
     logging: (env.NODE_ENV === 'development'
-      ? ['error', 'warn', 'migration']
-      : ['error']) as LogLevel[],
+      ? ['warn', 'migration']
+      : ['warn']) as LogLevel[],
   };
 
   if (env.DB_TYPE === 'postgres') {
-    return { ...common, type: 'postgres', url: env.DATABASE_URL };
+    return {
+      ...common,
+      type: 'postgres',
+      url: env.DATABASE_URL,
+      migrations: postgresMigrations,
+    };
   }
 
   if (env.DATABASE_FILE !== ':memory:') {
@@ -36,7 +46,9 @@ export const databaseOptions = (env: Env): DataSourceOptions => {
     ...common,
     type: 'better-sqlite3',
     database: env.DATABASE_FILE,
-    // WAL lets reads continue while a write is in progress.
+    migrations: sqliteMigrations,
+    // WAL lets reads continue while a write is in progress. Foreign keys are on
+    // by default in TypeORM's SQLite driver, so ON DELETE CASCADE works.
     prepareDatabase: (db: { pragma: (sql: string) => unknown }) => {
       db.pragma('journal_mode = WAL');
     },
