@@ -38,7 +38,6 @@ const ScanAnalyzingView = ({ imageUri, mode = "photo", onCancel }: ScanAnalyzing
   const barStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.get() }] }));
 
   return (
-    // Without a photo the aurora behind the scan screen shows through.
     <View style={[styles.screen, !imageUri && styles.plain]}>
       {imageUri ? <Image source={imageUri} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
       {imageUri ? <View style={styles.dim} /> : null}
