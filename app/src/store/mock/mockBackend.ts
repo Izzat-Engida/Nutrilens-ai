@@ -14,9 +14,9 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query';
-import type { DailyNutrition, FoodAnalysis, Meal, MealItem, Recommendation, WeightEntry } from '../types';
+import type { DailyNutrition, FoodAnalysis, FoodAnalysisItem, Meal, MealItem, Recommendation, WeightEntry } from '../types';
 import type { ProfileData } from '../onboarding/profileApi';
-import { FOODS } from '../utils/foodNutrition';
+import { FOODS, findFood, humanizeFoodLabel, nutritionForPortion, type FoodEntry } from '../utils/foodNutrition';
 import { dailyTargetsFor } from '../utils/dailyTargets';
 import { isoDate } from '../utils/dates';
 
@@ -338,15 +338,70 @@ const generateTips = (db: MockDb, userId: number): Recommendation[] => {
 
 // ---------------------------------------------------------------- scans
 
-/** Pretend classifier: a likely dish plus a few alternatives. */
-const fakePredictions = () => {
-  const ethiopian = FOODS.filter((food) => food.ethiopian);
-  const shuffled = [...ethiopian].sort(() => Math.random() - 0.5);
+/** A food-table food as a scan item, at `grams` (its usual serving by default). */
+const tableItem = (food: FoodEntry, confidence: number | null, grams = food.servingGrams): FoodAnalysisItem => {
+  const n = nutritionForPortion(food, grams);
+  const others = FOODS.filter((other) => other.ethiopian === food.ethiopian && other !== food);
+  return {
+    name: food.name,
+    confidence,
+    grams,
+    nutrition: { calories: n.calories, protein: n.protein, carbohydrates: n.carbs, fat: n.fat },
+    nutrition_source: 'food_table',
+    alternatives: [...others].sort(() => Math.random() - 0.5).slice(0, 2).map((other) => other.name),
+  };
+};
+
+/** A food not in the table, with a made-up estimate (like the real AI's). */
+const aiItem = (name: string, grams = 200): FoodAnalysisItem => ({
+  name,
+  confidence: 0.7,
+  grams,
+  nutrition: { calories: Math.round(grams * 0.9), protein: round1(grams * 0.03), carbohydrates: round1(grams * 0.06), fat: round1(grams * 0.05) },
+  nutrition_source: 'ai',
+  alternatives: [],
+});
+
+/**
+ * Pretend recogniser. A description: the table foods it names, else one AI
+ * estimate named after it. A photo: one to three Ethiopian dishes, sometimes
+ * with a food the table doesn't have.
+ */
+const fakeItems = (description: string | null, hasImage: boolean): FoodAnalysisItem[] => {
+  if (description) {
+    const words = description.toLowerCase();
+    const named = FOODS.filter((food) => [food.name, ...(food.aliases ?? [])].some((name) => words.includes(name.toLowerCase())));
+    if (named.length > 0) return named.slice(0, 5).map((food) => tableItem(food, 0.9));
+    if (!hasImage) return [aiItem(humanizeFoodLabel(description.split(/[,.]/)[0].slice(0, 60)))];
+  }
+  const ethiopian = [...FOODS.filter((food) => food.ethiopian)].sort(() => Math.random() - 0.5);
   const top = 0.45 + Math.random() * 0.45;
-  return shuffled.slice(0, 4).map((food, index) => ({
-    label: food.name,
-    confidence: round1((index === 0 ? top : (1 - top) / (index + 1)) * 100) / 100,
-  }));
+  const items = ethiopian.slice(0, 1 + Math.floor(Math.random() * 3)).map((food, index) => tableItem(food, round1((top / (index + 1)) * 100) / 100));
+  if (Math.random() < 0.3) items.push(aiItem('Sautéed vegetables', 150));
+  return items;
+};
+
+const withTotals = (analysis: FoodAnalysis): FoodAnalysis => {
+  const sum = (pick: (item: FoodAnalysisItem) => number) => round1(analysis.items.reduce((total, item) => total + pick(item), 0));
+  return {
+    ...analysis,
+    nutrition: analysis.items.length
+      ? {
+          calories: Math.round(sum((item) => item.nutrition.calories)),
+          protein: sum((item) => item.nutrition.protein),
+          carbohydrates: sum((item) => item.nutrition.carbohydrates),
+          fat: sum((item) => item.nutrition.fat),
+        }
+      : null,
+  };
+};
+
+/** A field of the multipart body (React Native's FormData may not have `get`). */
+const formField = (form: FormData, key: string): unknown => {
+  const withGet = form as unknown as { get?: (key: string) => unknown };
+  if (typeof withGet.get === 'function') return withGet.get(key);
+  const parts = (form as unknown as { getParts?: () => { fieldName: string; string?: string }[] }).getParts?.() ?? [];
+  return parts.find((part) => part.fieldName === key)?.string;
 };
 
 // ---------------------------------------------------------------- router
@@ -560,30 +615,67 @@ const route = (db: MockDb, req: Request): { result: Result; changed: boolean } =
   const analyses = (db.analyses[userId] ??= []);
   const analysisMatch = path.match(/^\/api\/food-analysis\/history\/(\d+)\/$/);
   const confirmMatch = path.match(/^\/api\/food-analysis\/(\d+)\/confirm\/$/);
+  const reanalyzeMatch = path.match(/^\/api\/food-analysis\/(\d+)\/reanalyze\/$/);
   if (method === 'POST' && path === '/api/food-analysis/analyze/') {
-    const predictions = fakePredictions();
-    const analysis: FoodAnalysis = {
+    const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+    const raw = isForm ? formField(body, 'description') : body?.description;
+    const description = typeof raw === 'string' && raw.trim() ? raw.trim().slice(0, 500) : null;
+    if (!isForm && !description) return read(fail(400, { image: ['Add a photo of your meal, or describe what you ate.'] }));
+    const items = fakeItems(description, isForm);
+    const analysis = withTotals({
       id: db.nextId++,
-      status: 'completed',
-      predictions,
-      detected_food: predictions[0].label,
-      confidence: predictions[0].confidence,
-      estimated_portion_grams: null,
+      status: items.length ? 'completed' : 'failed',
+      failure_reason: items.length ? null : 'unrecognized',
+      has_image: isForm,
+      description,
+      items,
       nutrition: null,
       created_at: now(),
-    };
+    });
     analyses.push(analysis);
     return write(ok(analysis));
   }
   if (method === 'GET' && path === '/api/food-analysis/history/') return read(ok([...analyses].reverse()));
   if (method === 'GET' && analysisMatch) {
     const found = analyses.find((a) => a.id === Number(analysisMatch[1]));
-    return read(found ? ok(found) : fail(404, { detail: 'Not found.' }));
+    return read(found ? ok(found) : fail(404, { detail: 'Scan not found.' }));
+  }
+  if (method === 'POST' && reanalyzeMatch) {
+    const found = analyses.find((a) => a.id === Number(reanalyzeMatch[1]));
+    if (!found) return read(fail(404, { detail: 'Scan not found.' }));
+    if (found.status === 'confirmed') return read(fail(409, { detail: 'This meal is already saved, so it can’t be analysed again.' }));
+    const description = String(body?.description ?? '').trim().slice(0, 500);
+    if (!description) return read(fail(400, { description: ['Tell us about the meal.'] }));
+    const items = fakeItems(description, found.has_image);
+    Object.assign(found, withTotals({ ...found, description, items, status: items.length ? 'completed' : 'failed', failure_reason: items.length ? null : 'unrecognized' }));
+    return write(ok(found));
   }
   if (method === 'POST' && confirmMatch) {
     const found = analyses.find((a) => a.id === Number(confirmMatch[1]));
-    if (!found) return read(fail(404, { detail: 'Not found.' }));
-    Object.assign(found, body, { status: 'confirmed' });
+    if (!found) return read(fail(404, { detail: 'Scan not found.' }));
+    const wanted: { name: string; grams: number }[] = Array.isArray(body?.items)
+      ? body.items
+      : found.items.map((item) => ({ name: item.name, grams: item.grams }));
+    if (wanted.length === 0) return read(fail(400, { items: ['Add at least one food.'] }));
+    const items: FoodAnalysisItem[] = [];
+    for (const { name, grams } of wanted) {
+      const recognized = found.items.find((item) => item.name.toLowerCase() === String(name).toLowerCase());
+      const food = findFood(String(name));
+      if (food) {
+        items.push({ ...tableItem(food, recognized?.confidence ?? null, num(grams)), name: String(name), alternatives: recognized?.alternatives ?? [] });
+      } else if (recognized) {
+        const factor = num(grams) / recognized.grams;
+        const n = recognized.nutrition;
+        items.push({
+          ...recognized,
+          grams: num(grams),
+          nutrition: { calories: Math.round(n.calories * factor), protein: round1(n.protein * factor), carbohydrates: round1(n.carbohydrates * factor), fat: round1(n.fat * factor) },
+        });
+      } else {
+        return read(fail(400, { items: [`We don’t have nutrition for “${name}”. Pick a food from the list, or try again with a hint.`] }));
+      }
+    }
+    Object.assign(found, withTotals({ ...found, items, status: 'confirmed', failure_reason: null }));
     return write(ok(found));
   }
 

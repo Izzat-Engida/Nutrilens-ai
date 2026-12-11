@@ -1,4 +1,8 @@
-export type ScanStep = "camera" | "analyzing" | "check";
+/** camera → (describe) → analyzing → check, or notFound when no food was found. */
+export type ScanStep = "camera" | "describe" | "analyzing" | "check" | "notFound";
+
+/** Where a food's nutrition comes from: the food table, the AI's estimate, or a rough average. */
+export type NutritionSource = "table" | "ai" | "generic";
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
 
 export type DetectedFood = {
@@ -13,8 +17,9 @@ export type DetectedFood = {
   confidence: number | null;
   /** Nutrition per 100 g used to recompute values when the portion changes. */
   per100g: { calories: number; protein: number; carbs: number; fat: number };
-  /** True when nutrition came from the generic fallback, not a known food. */
-  isGenericEstimate: boolean;
+  source: NutritionSource;
+  /** True for a food the user added themselves (not found by the scan). */
+  addedByUser: boolean;
   /** Other foods the scan thought this might be. */
   alternatives: string[];
 };

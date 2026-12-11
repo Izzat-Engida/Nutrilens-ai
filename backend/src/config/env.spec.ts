@@ -1,4 +1,4 @@
-import { parseEnv } from './env.js';
+import { foodRecognizerFor, parseEnv } from './env.js';
 
 const SECRET = 'x'.repeat(32);
 const parse = (raw: Record<string, unknown>) =>
@@ -58,5 +58,19 @@ describe('parseEnv', () => {
     expect(() => parse({ JWT_ACCESS_SECRET: 'short' })).toThrow(
       /at least 32 bytes/,
     );
+  });
+
+  it('uses Gemini when a key is set, unless told otherwise', () => {
+    const recognizer = (raw: Record<string, unknown>) =>
+      foodRecognizerFor(parse(raw));
+    expect(recognizer({})).toBe('stand-in');
+    expect(recognizer({ GEMINI_API_KEY: 'key' })).toBe('gemini');
+    expect(
+      recognizer({ GEMINI_API_KEY: 'key', FOOD_RECOGNIZER: 'stand-in' }),
+    ).toBe('stand-in');
+    expect(() => parse({ FOOD_RECOGNIZER: 'gemini' })).toThrow(
+      /GEMINI_API_KEY: is required when FOOD_RECOGNIZER=gemini/,
+    );
+    expect(parse({}).GEMINI_MODEL).toBe('gemini-4-hydrogen');
   });
 });

@@ -15,6 +15,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { User } from '../users/user.entity.js';
+import { AnalyzeFoodDto, ReanalyzeFoodDto } from './dto/analyze-food.dto.js';
 import { ConfirmFoodAnalysisDto } from './dto/confirm-food-analysis.dto.js';
 import { FoodAnalysisService } from './food-analysis.service.js';
 import type { UploadedImage } from './image-type.js';
@@ -25,16 +26,22 @@ const ScanId = new ParseIntPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
 /** Largest photo accepted. Phone photos are usually 1–5 MB. */
 export const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 
-/** Meal photo scans: `/api/food-analysis/…`. */
+/** A user's scans per minute (analyze + reanalyze each), so one user can't use up the AI quota. */
+const SCANS_PER_MINUTE = { default: { limit: 10, ttl: 60_000 } };
+
+/** Meal scans, from a photo and/or a description: `/api/food-analysis/…`. */
 @ApiTags('food-analysis')
 @ApiBearerAuth()
 @Controller('food-analysis')
 export class FoodAnalysisController {
   constructor(private readonly analysis: FoodAnalysisService) {}
 
-  /** `multipart/form-data` with the photo in the field `image`. 30 scans a minute per user. */
+  /**
+   * `multipart/form-data` with the photo in the field `image` and/or text in
+   * `description` (JSON `{ description }` also works for text only).
+   */
   @Post('analyze')
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Throttle(SCANS_PER_MINUTE)
   @UseInterceptors(
     FileInterceptor('image', {
       limits: { fileSize: MAX_PHOTO_BYTES, files: 1 },
@@ -44,15 +51,30 @@ export class FoodAnalysisController {
   @ApiBody({
     schema: {
       type: 'object',
-      required: ['image'],
-      properties: { image: { type: 'string', format: 'binary' } },
+      properties: {
+        image: { type: 'string', format: 'binary' },
+        description: { type: 'string', maxLength: 500 },
+      },
     },
   })
   analyze(
     @CurrentUser() user: User,
     @UploadedFile() image: UploadedImage | undefined,
+    @Body() body: AnalyzeFoodDto,
   ) {
-    return this.analysis.analyze(user.id, image);
+    return this.analysis.analyze(user.id, image, body.description);
+  }
+
+  /** Same scan, analysed again with the user's hint (and the same photo, if any). */
+  @Post(':id/reanalyze')
+  @HttpCode(200)
+  @Throttle(SCANS_PER_MINUTE)
+  reanalyze(
+    @CurrentUser() user: User,
+    @Param('id', ScanId) id: number,
+    @Body() body: ReanalyzeFoodDto,
+  ) {
+    return this.analysis.reanalyze(user.id, id, body.description);
   }
 
   @Get('history')

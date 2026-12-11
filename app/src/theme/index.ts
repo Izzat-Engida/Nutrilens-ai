@@ -51,6 +51,9 @@ const light = {
   errorContainer: "#FEE4E2",
   errorStrong: "#7A271A",
   success: "#2F7A4A",
+  /** "AI estimate" badge: a soft teal from the aurora, not a warning. */
+  aiContainer: "#E3F1EE",
+  onAiContainer: "#1D5A53",
   warning: "#B54708",
   warningContainer: "#FBEFD9",
   onWarningContainer: "#8A5A00",
@@ -126,6 +129,8 @@ const dark: ThemeColors = {
   errorContainer: "#3D1A17",
   errorStrong: "#FDA29B",
   success: "#6FCF97",
+  aiContainer: "rgba(38,128,140,0.24)",
+  onAiContainer: "#8FD6CC",
   warning: "#FDB022",
   warningContainer: "rgba(232,176,74,0.16)",
   onWarningContainer: "#F2C26B",

@@ -8,14 +8,23 @@ import { fonts, radius, spacing, useThemedStyles, type ThemeColors } from "@/the
 
 type ScanAnalyzingViewProps = {
   imageUri?: string;
+  /** What is being read: a photo (default), a description only, or a retry with a hint. */
+  mode?: "photo" | "description" | "retry";
   onCancel: () => void;
+};
+
+const COPY = {
+  photo: { title: "Reading your plate", copy: "Finding the foods and their portions. This takes a few seconds." },
+  description: { title: "Reading your meal", copy: "Finding the foods and portions in what you wrote. This takes a few seconds." },
+  retry: { title: "Looking again", copy: "Checking the meal again with your note. This takes a few seconds." },
 };
 
 /** How long the bar takes to creep to 90%; it never claims to finish on its own. */
 const CREEP_MS = 6000;
 
 /** Step 2 of a scan: the photo stays on screen while it is read, with one way out. */
-const ScanAnalyzingView = ({ imageUri, onCancel }: ScanAnalyzingViewProps) => {
+const ScanAnalyzingView = ({ imageUri, mode = "photo", onCancel }: ScanAnalyzingViewProps) => {
+  const { title, copy } = COPY[mode];
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
@@ -29,13 +38,14 @@ const ScanAnalyzingView = ({ imageUri, onCancel }: ScanAnalyzingViewProps) => {
   const barStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.get() }] }));
 
   return (
-    <View style={styles.screen}>
+    // Without a photo the aurora behind the scan screen shows through.
+    <View style={[styles.screen, !imageUri && styles.plain]}>
       {imageUri ? <Image source={{ uri: imageUri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
-      <View style={styles.dim} />
+      {imageUri ? <View style={styles.dim} /> : null}
 
       <PressableScale
         accessibilityRole="button"
-        accessibilityLabel="Cancel and go back to the camera"
+        accessibilityLabel="Cancel"
         onPress={onCancel}
         style={[styles.cancel, { top: insets.top + spacing.md }]}
       >
@@ -44,10 +54,10 @@ const ScanAnalyzingView = ({ imageUri, onCancel }: ScanAnalyzingViewProps) => {
 
       <View style={[styles.card, { bottom: insets.bottom + spacing.xxxl }]} accessibilityLiveRegion="polite">
         <Text style={styles.title} accessibilityRole="header">
-          Reading your plate
+          {title}
         </Text>
-        <Text style={styles.copy}>Finding the foods and their portions. This takes a few seconds.</Text>
-        <View style={styles.track} accessibilityRole="progressbar" accessibilityLabel="Reading your plate">
+        <Text style={styles.copy}>{copy}</Text>
+        <View style={styles.track} accessibilityRole="progressbar" accessibilityLabel={title}>
           <Animated.View style={[styles.bar, barStyle]} />
         </View>
       </View>
@@ -60,6 +70,7 @@ export default ScanAnalyzingView;
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     screen: { backgroundColor: colors.camera, flex: 1 },
+    plain: { backgroundColor: "transparent" },
     dim: { backgroundColor: "rgba(0,0,0,0.35)", bottom: 0, left: 0, position: "absolute", right: 0, top: 0 },
     cancel: {
       backgroundColor: colors.scrim,

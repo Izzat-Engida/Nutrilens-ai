@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -24,6 +24,10 @@ export class LocalImageStorage extends ImageStorage {
     await mkdir(join(this.root, String(userId)), { recursive: true });
     await writeFile(join(this.root, key), image);
     return key;
+  }
+
+  read(key: string) {
+    return readFile(join(this.root, key));
   }
 
   async removeUserImages(userId: number) {

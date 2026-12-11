@@ -51,6 +51,15 @@ export class FoodsService {
     );
   }
 
+  /** Every food's name, so the recogniser can use the table's names. */
+  async names() {
+    const foods = await this.foods.find({
+      select: { name: true },
+      order: { name: 'ASC' },
+    });
+    return foods.map((food) => food.name);
+  }
+
   /** Ethiopian foods, for the stand-in recogniser. */
   ethiopianFoods() {
     return this.foods.find({

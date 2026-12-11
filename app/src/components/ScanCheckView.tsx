@@ -2,7 +2,7 @@ import React from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Minus, Plus, RefreshCcw, X } from "lucide-react-native";
+import { ChevronRight, MessageSquareText, Minus, Plus, RefreshCcw, X } from "lucide-react-native";
 import PressableScale from "@/components/ui/PressableScale";
 import { mealTypes, type DetectedFood, type MealType } from "@/types/scan";
 import { elevation, fonts, radius, spacing, useTheme, useThemedStyles, type ThemeColors } from "@/theme";
@@ -12,11 +12,18 @@ type Totals = { calories: number; protein: number; carbs: number; fat: number };
 type ScanCheckViewProps = {
   foods: DetectedFood[];
   imageUri?: string;
+  /** The scan has a photo (a description-only scan shows no photo header). */
+  hasImage: boolean;
+  /** How many foods the scan found, for the subtitle. */
+  foundCount: number;
   mealType: MealType;
   totals: Totals;
   isSaving: boolean;
   onDiscard: () => void;
+  /** Retake the photo, or edit the description when there was no photo. */
   onRetake: () => void;
+  /** Open "Not right? Add a hint". */
+  onHint: () => void;
   onIncrease: (id: string) => void;
   onDecrease: (id: string) => void;
   onRemove: (id: string) => void;
@@ -33,6 +40,7 @@ const PHOTO_HEIGHT = 220;
 const FoodRow = ({
   food,
   first,
+  hasImage,
   onIncrease,
   onDecrease,
   onRemove,
@@ -41,6 +49,7 @@ const FoodRow = ({
 }: {
   food: DetectedFood;
   first: boolean;
+  hasImage: boolean;
   onIncrease: () => void;
   onDecrease: () => void;
   onRemove: () => void;
@@ -50,6 +59,7 @@ const FoodRow = ({
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const unsure = food.confidence !== null && food.confidence < 0.4;
+  const detail = food.addedByUser ? " · added by you" : unsure ? " · please check" : "";
 
   return (
     <View style={[styles.row, !first && styles.rowDivider]}>
@@ -64,7 +74,14 @@ const FoodRow = ({
           <Text style={styles.name} numberOfLines={2}>
             {food.name}
           </Text>
-          <Text style={[styles.kcal, unsure && styles.kcalWarn]}>{unsure ? `${food.calories} kcal · please check` : `${food.calories} kcal`}</Text>
+          <View style={styles.kcalRow}>
+            <Text style={[styles.kcal, unsure && styles.kcalWarn]}>{`${food.calories} kcal${detail}`}</Text>
+            {food.source === "ai" && (
+              <View style={styles.aiBadge}>
+                <Text style={styles.aiBadgeText}>AI estimate</Text>
+              </View>
+            )}
+          </View>
         </Pressable>
 
         <View style={styles.stepper}>
@@ -80,7 +97,10 @@ const FoodRow = ({
         </View>
       </View>
 
-      {food.isGenericEstimate && <Text style={styles.note}>Rough average: we don’t have data for this food yet.</Text>}
+      {food.source === "ai" && (
+        <Text style={styles.aiNote}>{`Not in our food list: estimated from ${hasImage ? "the photo" : "your description"}.`}</Text>
+      )}
+      {food.source === "generic" && <Text style={styles.note}>Rough average: we don’t have data for this food yet.</Text>}
 
       <View style={styles.swapRow}>
         {food.alternatives.length > 0 && <Text style={styles.swapLabel}>Or is it</Text>}
@@ -111,11 +131,14 @@ const FoodRow = ({
 const ScanCheckView = ({
   foods,
   imageUri,
+  hasImage,
+  foundCount,
   mealType,
   totals,
   isSaving,
   onDiscard,
   onRetake,
+  onHint,
   onIncrease,
   onDecrease,
   onRemove,
@@ -135,22 +158,34 @@ const ScanCheckView = ({
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={{ paddingBottom: barHeight + spacing.xl }} showsVerticalScrollIndicator={false}>
+        {hasImage ? (
         <View style={[styles.photo, { height: PHOTO_HEIGHT + insets.top }]}>
           {imageUri ? <Image source={{ uri: imageUri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
         </View>
+        ) : (
+          <View style={{ height: insets.top + 72 }} />
+        )}
 
-        <View style={styles.body}>
+        <View style={[styles.body, hasImage && styles.bodyOverPhoto]}>
           <View style={styles.card}>
             <Text style={styles.title} accessibilityRole="header">
               Check your meal
             </Text>
-            <Text style={styles.subtitle}>Tap a name to change it. Values are estimates.</Text>
+            <Text style={styles.subtitle}>
+              {foundCount === 1 ? "We found 1 food." : foundCount > 1 ? `We found ${foundCount} foods.` : "Add what you ate."} Tap a name to change it.
+            </Text>
+            <PressableScale accessibilityRole="button" accessibilityHint="Write a note and analyze the meal again" onPress={onHint} scaleTo={0.98} style={styles.hintRow}>
+              <MessageSquareText size={18} color={colors.primary} />
+              <Text style={styles.hintText}>Not right? Add a hint</Text>
+              <ChevronRight size={18} color={colors.onSurfaceVariant} />
+            </PressableScale>
 
             {foods.map((food, index) => (
               <FoodRow
                 key={food.id}
                 food={food}
                 first={index === 0}
+                hasImage={hasImage}
                 onIncrease={() => onIncrease(food.id)}
                 onDecrease={() => onDecrease(food.id)}
                 onRemove={() => onRemove(food.id)}
@@ -158,7 +193,7 @@ const ScanCheckView = ({
                 onSearch={() => onSearch(food.id)}
               />
             ))}
-            {foods.length === 0 && <Text style={styles.empty}>No foods left. Add what you ate, or retake the photo.</Text>}
+            {foods.length === 0 && <Text style={styles.empty}>No foods left. Add what you ate, or add a hint and try again.</Text>}
 
             <PressableScale accessibilityRole="button" onPress={onAddFood} scaleTo={0.98} style={[styles.addRow, styles.rowDivider]}>
               <Plus size={18} color={colors.primary} />
@@ -190,12 +225,12 @@ const ScanCheckView = ({
 
       {/* Stays reachable however far the list scrolls. */}
       <View style={[styles.topBar, { top: insets.top + spacing.md }]}>
-        <PressableScale accessibilityRole="button" accessibilityLabel="Discard scan" onPress={onDiscard} style={styles.roundButton}>
-          <X size={20} color={colors.onCamera} />
+        <PressableScale accessibilityRole="button" accessibilityLabel="Discard scan" onPress={onDiscard} style={[styles.roundButton, !hasImage && styles.onAurora]}>
+          <X size={20} color={hasImage ? colors.onCamera : colors.onSurface} />
         </PressableScale>
-        <PressableScale accessibilityRole="button" accessibilityLabel="Retake photo" onPress={onRetake} style={styles.pillButton}>
-          <RefreshCcw size={16} color={colors.onCamera} />
-          <Text style={styles.pillText}>Retake</Text>
+        <PressableScale accessibilityRole="button" onPress={onRetake} style={[styles.pillButton, !hasImage && styles.onAurora]}>
+          <RefreshCcw size={16} color={hasImage ? colors.onCamera : colors.onSurface} />
+          <Text style={[styles.pillText, !hasImage && styles.pillTextOnAurora]}>{hasImage ? "Retake" : "Edit text"}</Text>
         </PressableScale>
       </View>
 
@@ -226,7 +261,8 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     screen: { flex: 1 },
     photo: { backgroundColor: colors.inverseSurface, overflow: "hidden" },
-    body: { gap: spacing.lg, marginTop: -spacing.xxl, paddingHorizontal: spacing.lg },
+    body: { gap: spacing.lg, paddingHorizontal: spacing.lg },
+    bodyOverPhoto: { marginTop: -spacing.xxl },
     card: {
       backgroundColor: colors.surface,
       borderColor: colors.cardBorder,
@@ -245,6 +281,21 @@ const createStyles = (colors: ThemeColors) =>
     name: { color: colors.onSurface, fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22 },
     kcal: { color: colors.onSurfaceVariant, fontFamily: fonts.regular, fontSize: 13, fontVariant: ["tabular-nums"], lineHeight: 18 },
     kcalWarn: { color: colors.warning },
+    kcalRow: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: 6 },
+    aiBadge: { backgroundColor: colors.aiContainer, borderRadius: 10, justifyContent: "center", minHeight: 20, paddingHorizontal: spacing.sm },
+    aiBadgeText: { color: colors.onAiContainer, fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 },
+    aiNote: { color: colors.onSurfaceVariant, fontFamily: fonts.regular, fontSize: 13, lineHeight: 18 },
+    hintRow: {
+      alignItems: "center",
+      backgroundColor: colors.surfaceVariant,
+      borderRadius: radius.md,
+      flexDirection: "row",
+      gap: 10,
+      marginBottom: spacing.xs,
+      minHeight: 44,
+      paddingHorizontal: 14,
+    },
+    hintText: { color: colors.onSurface, flex: 1, fontFamily: fonts.semibold, fontSize: 14 },
     stepper: { alignItems: "center", backgroundColor: colors.surfaceVariant, borderRadius: 22, flexDirection: "row", gap: spacing.xs, padding: 2 },
     stepButton: { alignItems: "center", backgroundColor: colors.surface, borderRadius: 20, height: 40, justifyContent: "center", width: 40 },
     grams: { color: colors.onSurface, fontFamily: fonts.semibold, fontSize: 14, fontVariant: ["tabular-nums"], minWidth: 56, textAlign: "center" },
@@ -305,6 +356,8 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: spacing.lg,
     },
     pillText: { color: colors.onCamera, fontFamily: fonts.medium, fontSize: 15 },
+    onAurora: { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
+    pillTextOnAurora: { color: colors.onSurface },
     saveBar: {
       alignItems: "center",
       backgroundColor: colors.navBar,

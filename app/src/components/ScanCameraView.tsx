@@ -2,7 +2,7 @@ import React, { useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ImageIcon, PencilLine, X, Zap, ZapOff } from "lucide-react-native";
+import { ImageIcon, MessageSquareText, X, Zap, ZapOff } from "lucide-react-native";
 import Button from "@/components/ui/Button";
 import PressableScale from "@/components/ui/PressableScale";
 import { fonts, spacing, useTheme, useThemedStyles, type ThemeColors } from "@/theme";
@@ -15,11 +15,12 @@ type ScanCameraViewProps = {
   onClose: () => void;
   onCapturePhoto: (photoUri: string) => void;
   onPickFromGallery: () => void;
-  onTypeIt: () => void;
+  /** Describe the meal in words instead of taking a photo. */
+  onDescribe: () => void;
 };
 
-/** Step 1 of a scan: live camera with close, flash, gallery, shutter and a manual-entry escape hatch. */
-const ScanCameraView = ({ active, flashEnabled, onToggleFlash, onClose, onCapturePhoto, onPickFromGallery, onTypeIt }: ScanCameraViewProps) => {
+/** Step 1 of a scan: live camera with close, flash, gallery, shutter, and describing the meal in words. */
+const ScanCameraView = ({ active, flashEnabled, onToggleFlash, onClose, onCapturePhoto, onPickFromGallery, onDescribe }: ScanCameraViewProps) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -58,9 +59,10 @@ const ScanCameraView = ({ active, flashEnabled, onToggleFlash, onClose, onCaptur
         <View style={[styles.topBar, { top: insets.top + spacing.md }]}>{closeButton}</View>
         <View style={styles.permission}>
           <Text style={styles.permissionTitle}>Allow the camera to scan meals</Text>
-          <Text style={styles.permissionCopy}>NutriLens uses the camera only while you take a photo of your plate. You can also pick a photo or type the meal.</Text>
+          <Text style={styles.permissionCopy}>NutriLens uses the camera only while you take a photo of your plate. You can also pick a photo or describe the meal in words.</Text>
           <Button label="Allow camera" onPress={() => void requestPermission()} style={styles.permissionButton} />
           <Button label="Choose from gallery" variant="text" onPress={onPickFromGallery} />
+          <Button label="Describe it instead" variant="text" onPress={onDescribe} />
         </View>
       </View>
     );
@@ -114,11 +116,11 @@ const ScanCameraView = ({ active, flashEnabled, onToggleFlash, onClose, onCaptur
           <View style={styles.shutterInner}>{isCapturing && <ActivityIndicator color={colors.camera} />}</View>
         </PressableScale>
 
-        <PressableScale accessibilityRole="button" accessibilityLabel="Log a meal by typing it" onPress={onTypeIt} style={styles.sideAction}>
+        <PressableScale accessibilityRole="button" accessibilityLabel="Describe your meal in words" onPress={onDescribe} style={styles.sideAction}>
           <View style={styles.sideIcon}>
-            <PencilLine size={22} color={colors.onCamera} />
+            <MessageSquareText size={22} color={colors.onCamera} />
           </View>
-          <Text style={styles.sideLabel}>Type it</Text>
+          <Text style={styles.sideLabel}>Describe</Text>
         </PressableScale>
       </View>
     </View>

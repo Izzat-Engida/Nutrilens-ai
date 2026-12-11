@@ -1,6 +1,6 @@
 # NutriLens backend plan (NestJS)
 
-Status: phase 1 done (2026-12-10). Replaces the Django backend in `nutrilensback/`, which will not be continued. `nutrilensback/` stays in the repo as a reference and will be deleted later. The new API lives in `backend/`.
+Status: phase 1 done (2026-12-10). Replaces the old Django backend (`nutrilensback/`), deleted on 2026-12-11. The new API lives in `backend/`.
 
 ## 1. Goal
 
@@ -187,15 +187,19 @@ Built behind a `RecommendationEngine` interface. Version 1 is the rule-based log
 
 | Method | Route | Notes |
 |---|---|---|
-| POST | `analyze/` | `multipart/form-data`, field `image` (JPEG/PNG, max ~8 MB). Returns `FoodAnalysis` with up to 4 `predictions`. |
+| POST | `analyze/` | `multipart/form-data`: optional `image` (JPEG/PNG/WebP, max 8 MB) and optional `description` (≤ 500 chars); at least one. JSON `{ description }` also works. 10/min per user. Returns `FoodAnalysis`. |
+| POST | `:id/reanalyze/` | `{ description }`: the same scan again, with the stored photo plus the user's hint. 409 once confirmed. 10/min per user. |
 | GET | `history/` | Newest first. |
 | GET | `history/:id/` | |
-| POST | `:id/confirm/` | `{ detected_food?, estimated_portion_grams? }` → status `confirmed`, fills `nutrition` from the `Food` table. |
+| POST | `:id/confirm/` | `{ items?: [{ name, grams }] }` → status `confirmed`. Table foods get the table's nutrition; recognised foods keep their estimate, scaled to the portion; any other food is a 400. No `items`: the recognised foods as they are. |
 
-Built behind a `FoodRecognizer` interface:
+`FoodAnalysis`: `id`, `status` (`completed` / `failed` / `confirmed`), `failure_reason` (`unrecognized` / `busy` / `error` / null), `has_image`, `description`, `items[]` (`name`, `confidence`, `grams`, `nutrition`, `nutrition_source`: `food_table` or `ai`, `alternatives`), `nutrition` (the items added up), `created_at`.
 
-- `MockRecognizer` (phase 6): same random Ethiopian-food guesses as the mock, so the full flow works end to end.
-- Real recognition (later phase, separate decision): most practical option is a vision-capable LLM given the photo and our food list, returning structured predictions with confidence. Image storage moves from local disk to S3-compatible storage for production.
+Built behind a `FoodRecognizer` interface (photo and/or description in, foods with portion and nutrition out):
+
+- `GeminiFoodRecognizer`: Google Gemini (`@google/genai`, `GEMINI_MODEL`, default `gemini-4-hydrogen`: in a 2026-12-11 comparison it was the fastest accurate free model; Flash-Lite misnamed foods, 3.6/3.8 Flash took 30–60 s) with the photo, the description and the food table's names, answering in a JSON schema; the answer is checked and clamped. Used when `GEMINI_API_KEY` is set. Rate limited, overloaded or too slow (429/503/504) saves the scan as `failed` / `busy`; one attempt, 45 s timeout.
+- `StandInFoodRecognizer`: one to three Ethiopian dishes from the table, derived from the input; used in tests (`FOOD_RECOGNIZER=stand-in`) and without a key.
+- Image storage moves from local disk to S3-compatible storage for production.
 
 ### foods (`/api/foods/`) — new
 
@@ -218,9 +222,10 @@ Each phase ends with passing tests and working Swagger docs.
    - Backend: `npm run seed` (re)creates the demo account through the app's own services: a year of meals (local Addis Ababa days), 53 weekly weigh-ins, the profile and generated tips. Refuses to run in production.
    - App: `store/api/apiSlice.ts` calls the API (`EXPO_PUBLIC_API_URL`, defaults per platform) with `Authorization` and `X-Timezone`; on a 401 it refreshes once (one shared refresh: tokens are single use) and retries, signs out if the refresh is refused, and keeps the session when offline. `EXPO_PUBLIC_USE_MOCK=1` switches back to the on-device mock. Sign-out revokes the refresh token and clears the API cache. Scan photos upload as multipart (`expo-file-system` `File` on native, Blob on web). `isoDate()` and the logging streak use local days. The session persists on web (localStorage). New `/reset-password` screen.
    - Not yet checked on a real device: the native photo upload (web build and API verified).
+7b. ✅ **Real food recognition, backend** (done 2026-12-11). Gemini recogniser (any cuisine), several foods per scan (`food_analysis_items`, replacing `food_predictions`), text descriptions with or without a photo, `reanalyze/` with a hint, AI nutrition for foods not in the table. 7c. ✅ **New scan flow in the app** (done 2026-12-11). Camera (Gallery, shutter, Describe), a describe-it screen, a check screen with several foods, an "AI estimate" badge (soft teal) and "Not right? Add a hint", a hint sheet that analyses again, a no-food-found screen with a retry or manual entry, and a "busy, try again" snackbar. The meal is logged with the server's nutrition from `confirm/`. The mock backend matches. The backend's old one-food fields are removed.
 8. **Production readiness.** Postgres baseline migration (`DB_TYPE=postgres`), Dockerfile + `docker-compose.yml` (api + postgres), CI running lint, unit and e2e tests against Postgres, structured logging, real mail provider, image storage. Hosting choice decided then.
 
-Later, separate from this plan: real food recognition, LLM insights, Google sign-in, barcode lookup.
+Later, separate from this plan: LLM insights, Google sign-in, barcode lookup.
 
 ## 7. Environment
 
@@ -242,6 +247,7 @@ APP_RESET_URL=nutrilens://reset-password   # phase 2
 ## 8. Decisions
 
 - 2026-12-10: keep `nutrilensback/` as a reference for now, delete later.
+- 2026-12-11: `nutrilensback/`, `requirements.txt` and `venv/` deleted (the NestJS backend replaces them).
 - 2026-12-10: fix the UTC day bug (section 4).
 - 2026-12-10: keep users signed in on web too (phase 7).
 - 2026-12-10: build phase by phase, using Nest building blocks (middleware, guards, DTOs, pipes, filters).

@@ -6,7 +6,6 @@ NutriLens is a nutrition app: photograph a meal, confirm what was detected, and 
 
 - `app/`: the Expo / React Native app.
 - `backend/`: the NestJS API the app talks to (SQLite in development, PostgreSQL in production). Plan and API contract: `docs/backend-plan.md`.
-- `nutrilensback/`: the old Django backend, kept for reference only; it will be deleted.
 
 ### Run the API
 

@@ -10,11 +10,15 @@ import {
   type Relation,
 } from 'typeorm';
 import { User } from '../users/user.entity.js';
-import { FoodPrediction } from './food-prediction.entity.js';
+import { FoodAnalysisItem } from './food-analysis-item.entity.js';
+
+export type ScanStatus = 'completed' | 'failed' | 'confirmed';
+/** Why a scan has no foods: nothing recognised, the recogniser is busy, or it broke. */
+export type ScanFailure = 'unrecognized' | 'busy' | 'error';
 
 /**
- * One scanned photo: what the recogniser thought it was, then what the user
- * confirmed. Nutrition is filled in on confirm, from the food table.
+ * One meal analysis, from a photo, a description, or both: the foods the
+ * recogniser found, then the foods the user confirmed.
  */
 @Entity('food_analyses')
 @Index(['userId', 'createdAt'])
@@ -29,38 +33,28 @@ export class FoodAnalysis {
   @JoinColumn({ name: 'user_id' })
   user?: User;
 
-  /** completed | failed | confirmed */
   @Column({ type: 'varchar', length: 16 })
-  status: string;
+  status: ScanStatus;
 
-  /** Key in ImageStorage. */
+  /** Set when `status` is `failed`. */
+  @Column({
+    name: 'failure_reason',
+    type: 'varchar',
+    length: 16,
+    nullable: true,
+  })
+  failureReason: ScanFailure | null;
+
+  /** Key in ImageStorage; null for a scan from a description only. */
   @Column({ name: 'image_path', type: 'varchar', length: 255, nullable: true })
   imagePath: string | null;
 
-  @Column({ name: 'detected_food', type: 'varchar', length: 100, default: '' })
-  detectedFood: string;
+  /** What the user wrote about the meal (the latest hint, after a retry). */
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  description: string | null;
 
-  /** 0–1, for the detected food; null when nothing was recognised. */
-  @Column({ type: 'real', nullable: true })
-  confidence: number | null;
-
-  @Column({ name: 'estimated_portion_grams', type: 'real', nullable: true })
-  estimatedPortionGrams: number | null;
-
-  @Column({ type: 'real', nullable: true })
-  calories: number | null;
-
-  @Column({ type: 'real', nullable: true })
-  protein: number | null;
-
-  @Column({ type: 'real', nullable: true })
-  carbohydrates: number | null;
-
-  @Column({ type: 'real', nullable: true })
-  fat: number | null;
-
-  @OneToMany(() => FoodPrediction, (prediction) => prediction.analysis)
-  predictions: Relation<FoodPrediction>[];
+  @OneToMany(() => FoodAnalysisItem, (item) => item.analysis)
+  items: Relation<FoodAnalysisItem>[];
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;

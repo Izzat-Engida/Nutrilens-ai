@@ -99,6 +99,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flex: 1,
     fontFamily: fonts.regular, fontSize: 16,
     minHeight: 48,
+    // The field's own border shows focus; drop the browser's outline on web.
+    outlineWidth: 0,
   },
   inputMultiline: {
     minHeight: 80,

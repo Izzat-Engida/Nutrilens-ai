@@ -3,7 +3,12 @@ import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
-import { FoodRecognizer } from '../src/food-analysis/food-recognizer.js';
+import {
+  FoodRecognizer,
+  type MealInput,
+  type RecognizedItem,
+  RecognizerBusyError,
+} from '../src/food-analysis/food-recognizer.js';
 import {
   createTestApp,
   type FakeClock,
@@ -103,21 +108,33 @@ describe('Foods, scans and tips (e2e)', () => {
     });
   });
 
-  describe('food analysis', () => {
-    it('analyzes an uploaded photo and keeps it in history', async () => {
+  describe('food analysis (stand-in recogniser)', () => {
+    it('analyzes a photo and keeps it in history', async () => {
       const user = await newUser();
       const res = await user.upload(jpeg('plate A')).expect(201);
       expect(res.body).toEqual({
         id: expect.any(Number),
         status: 'completed',
-        predictions: expect.any(Array),
-        detected_food: res.body.predictions[0].label,
-        confidence: res.body.predictions[0].confidence,
-        estimated_portion_grams: null,
-        nutrition: null,
+        failure_reason: null,
+        has_image: true,
+        description: null,
+        items: expect.any(Array),
+        nutrition: expect.objectContaining({ calories: expect.any(Number) }),
         created_at: expect.any(String),
       });
-      expect(res.body.predictions).toHaveLength(4);
+      expect(res.body.items[0]).toEqual({
+        name: expect.any(String),
+        confidence: expect.any(Number),
+        grams: expect.any(Number),
+        nutrition: {
+          calories: expect.any(Number),
+          protein: expect.any(Number),
+          carbohydrates: expect.any(Number),
+          fat: expect.any(Number),
+        },
+        nutrition_source: 'food_table',
+        alternatives: expect.any(Array),
+      });
 
       expect(readdirSync(join(UPLOADS, String(user.id)))).toHaveLength(1);
       expect((await user.get('/api/food-analysis/history/')).body).toEqual([
@@ -128,15 +145,51 @@ describe('Foods, scans and tips (e2e)', () => {
       ).toEqual(res.body);
     });
 
-    it('refuses a missing photo and files that aren’t photos', async () => {
+    it('analyzes a description alone, or a photo with a description', async () => {
+      const user = await newUser();
+      const text = await user
+        .post('/api/food-analysis/analyze/', {
+          description: '  2 boiled eggs and toast ',
+        })
+        .expect(201);
+      expect(text.body).toMatchObject({
+        status: 'completed',
+        has_image: false,
+        description: '2 boiled eggs and toast',
+      });
+      expect(existsSync(join(UPLOADS, String(user.id)))).toBe(false);
+
+      const both = await user
+        .upload(jpeg('plate F'))
+        .field('description', 'lentil soup, one bowl')
+        .expect(201);
+      expect(both.body).toMatchObject({
+        has_image: true,
+        description: 'lentil soup, one bowl',
+      });
+    });
+
+    it('refuses nothing to analyze, files that aren’t photos and long descriptions', async () => {
       const user = await newUser();
       const none = await user.post('/api/food-analysis/analyze/').expect(400);
-      expect(none.body).toEqual({ image: ['Add a photo of your meal.'] });
+      expect(none.body).toEqual({
+        image: ['Add a photo of your meal, or describe what you ate.'],
+      });
+      const blank = await user
+        .post('/api/food-analysis/analyze/', { description: '   ' })
+        .expect(400);
+      expect(blank.body).toEqual(none.body);
       const pdf = await user
         .upload(Buffer.from('%PDF-1.7 not a photo'), 'plate.jpg')
         .expect(400);
       expect(pdf.body).toEqual({ image: ['Send a JPEG, PNG or WebP photo.'] });
       expect(existsSync(join(UPLOADS, String(user.id)))).toBe(false);
+      const long = await user
+        .post('/api/food-analysis/analyze/', { description: 'x'.repeat(501) })
+        .expect(400);
+      expect(long.body).toEqual({
+        description: ['Keep the description under 500 characters.'],
+      });
     });
 
     it('refuses photos over 8 MB', async () => {
@@ -144,47 +197,6 @@ describe('Foods, scans and tips (e2e)', () => {
       const huge = Buffer.concat([jpeg('big'), Buffer.alloc(8 * 1024 * 1024)]);
       const res = await user.upload(huge).expect(413);
       expect(res.body).toEqual({ detail: expect.any(String) });
-    });
-
-    it('confirm: nutrition for the portion from the food table', async () => {
-      const user = await newUser();
-      const scan = (await user.upload(jpeg('plate B')).expect(201)).body;
-
-      const res = await user
-        .post(`/api/food-analysis/${scan.id}/confirm/`, {
-          detected_food: 'shiro',
-          estimated_portion_grams: 200,
-        })
-        .expect(200);
-      expect(res.body).toMatchObject({
-        status: 'confirmed',
-        detected_food: 'shiro',
-        estimated_portion_grams: 200,
-        nutrition: { calories: 300, protein: 14, carbohydrates: 30, fat: 14 },
-      });
-
-      // No portion given: the food's usual serving (Injera: 150 g).
-      const serving = await user
-        .post(`/api/food-analysis/${scan.id}/confirm/`, {
-          detected_food: 'Injera',
-        })
-        .expect(200);
-      expect(serving.body).toMatchObject({
-        estimated_portion_grams: 150,
-        nutrition: { calories: 188 },
-      });
-
-      // A food the table doesn't know: confirmed, no nutrition.
-      const unknown = await user
-        .post(`/api/food-analysis/${scan.id}/confirm/`, {
-          detected_food: 'Grandma’s stew',
-          estimated_portion_grams: 250,
-        })
-        .expect(200);
-      expect(unknown.body).toMatchObject({
-        status: 'confirmed',
-        nutrition: null,
-      });
     });
 
     it('treats another user’s scan as not found', async () => {
@@ -196,6 +208,11 @@ describe('Foods, scans and tips (e2e)', () => {
         .post(`/api/food-analysis/${scan.id}/confirm/`, {})
         .expect(404);
       expect(res.body).toEqual({ detail: 'Scan not found.' });
+      await other
+        .post(`/api/food-analysis/${scan.id}/reanalyze/`, {
+          description: 'soup',
+        })
+        .expect(404);
     });
 
     it('deleting the account deletes the photos', async () => {
@@ -280,29 +297,207 @@ describe('Foods, scans and tips (e2e)', () => {
   });
 });
 
-describe('Food analysis when recognition fails (e2e)', () => {
-  it('saves the scan as failed instead of erroring', async () => {
-    const { app, http } = await createTestApp({
-      override: (builder) =>
-        builder.overrideProvider(FoodRecognizer).useValue({
-          recognize: () => Promise.reject(new Error('model offline')),
-        }),
+describe('Food analysis with a known recogniser answer (e2e)', () => {
+  let app: NestExpressApplication;
+  let http: App;
+  let answer: () => Promise<RecognizedItem[]>;
+  const recognize = vi.fn((_input: MealInput) => answer());
+
+  // Shiro wot is in the food table (its nutrition is replaced by the table's);
+  // lentil soup is not, so the recogniser's estimate is kept.
+  const plate: RecognizedItem[] = [
+    {
+      name: 'shiro',
+      confidence: 0.9,
+      grams: 200,
+      nutrition: { calories: 1, protein: 1, carbohydrates: 1, fat: 1 },
+      alternatives: ['Misir wot'],
+    },
+    {
+      name: 'Lentil soup',
+      confidence: 0.7,
+      grams: 300,
+      nutrition: { calories: 240, protein: 14, carbohydrates: 36, fat: 5 },
+      alternatives: [],
+    },
+  ];
+
+  let signedIn = 0;
+  const signIn = async () => {
+    const { tokens } = await registerAndLogin(http, {
+      full_name: 'Abebe Kebede',
+      email: `known${++signedIn}@example.com`,
+      password: 'password123',
     });
-    try {
-      const { tokens } = await registerAndLogin(http);
-      const res = await request(http)
-        .post('/api/food-analysis/analyze/')
-        .set('Authorization', `Bearer ${tokens.access}`)
-        .attach('image', jpeg('plate E'), 'plate.jpg')
-        .expect(201);
-      expect(res.body).toMatchObject({
+    const auth = (r: request.Test) =>
+      r.set('Authorization', `Bearer ${tokens.access}`);
+    return {
+      upload: (bytes: Buffer) =>
+        auth(request(http).post('/api/food-analysis/analyze/')).attach(
+          'image',
+          bytes,
+          'plate.jpg',
+        ),
+      post: (url: string, body?: object) =>
+        auth(request(http).post(url)).send(body),
+    };
+  };
+
+  beforeAll(async () => {
+    ({ app, http } = await createTestApp({
+      override: (builder) =>
+        builder.overrideProvider(FoodRecognizer).useValue({ recognize }),
+    }));
+  });
+
+  beforeEach(() => {
+    answer = () => Promise.resolve(plate);
+    recognize.mockClear();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('uses the food table’s nutrition where it can, the estimate elsewhere', async () => {
+    const user = await signIn();
+    const res = await user.upload(jpeg('plate G')).expect(201);
+    expect(recognize).toHaveBeenCalledWith({
+      image: { bytes: jpeg('plate G'), mimeType: 'image/jpeg' },
+      description: null,
+    });
+    expect(res.body.items).toEqual([
+      {
+        name: 'Shiro wot',
+        confidence: 0.9,
+        grams: 200,
+        nutrition: { calories: 300, protein: 14, carbohydrates: 30, fat: 14 },
+        nutrition_source: 'food_table',
+        alternatives: ['Misir wot'],
+      },
+      {
+        name: 'Lentil soup',
+        confidence: 0.7,
+        grams: 300,
+        nutrition: { calories: 240, protein: 14, carbohydrates: 36, fat: 5 },
+        nutrition_source: 'ai',
+        alternatives: [],
+      },
+    ]);
+    expect(res.body.nutrition).toEqual({
+      calories: 540,
+      protein: 28,
+      carbohydrates: 66,
+      fat: 19,
+    });
+  });
+
+  it('confirm: the foods as checked, with nutrition for each portion', async () => {
+    const user = await signIn();
+    const scan = (await user.upload(jpeg('plate H')).expect(201)).body;
+    const url = `/api/food-analysis/${scan.id}/confirm/`;
+
+    const res = await user
+      .post(url, {
+        items: [
+          { name: 'Lentil soup', grams: 150 },
+          { name: 'injera', grams: 150 },
+        ],
+      })
+      .expect(200);
+    expect(res.body).toMatchObject({
+      status: 'confirmed',
+      items: [
+        {
+          name: 'Lentil soup',
+          grams: 150,
+          confidence: 0.7,
+          nutrition: { calories: 120, protein: 7, carbohydrates: 18, fat: 2.5 },
+          nutrition_source: 'ai',
+        },
+        {
+          name: 'injera',
+          grams: 150,
+          confidence: null,
+          nutrition: { calories: 188, protein: 6, carbohydrates: 39, fat: 1.2 },
+          nutrition_source: 'food_table',
+        },
+      ],
+      nutrition: { calories: 308, protein: 13, carbohydrates: 57, fat: 3.7 },
+    });
+
+    // A food with no known nutrition is refused, and nothing changes.
+    const unknown = await user
+      .post(url, { items: [{ name: 'Grandma’s stew', grams: 250 }] })
+      .expect(400);
+    expect(unknown.body).toEqual({
+      items: [
+        'We don’t have nutrition for “Grandma’s stew”. Pick a food from the list, or try again with a hint.',
+      ],
+    });
+    await user.post(url, { items: [] }).expect(400);
+    await user.post(url, { items: [{ name: 'Rice', grams: 0 }] }).expect(400);
+  });
+
+  it('confirm with no foods given keeps the recognised ones', async () => {
+    const user = await signIn();
+    const scan = (await user.upload(jpeg('plate I')).expect(201)).body;
+    const res = await user
+      .post(`/api/food-analysis/${scan.id}/confirm/`, {})
+      .expect(200);
+    expect(res.body.status).toBe('confirmed');
+    expect(res.body.items).toEqual(scan.items);
+  });
+
+  it('reanalyze: same photo plus the hint; not once the meal is saved', async () => {
+    const user = await signIn();
+    answer = () => Promise.resolve([]);
+    const scan = (await user.upload(jpeg('plate K')).expect(201)).body;
+    expect(scan).toMatchObject({
+      status: 'failed',
+      failure_reason: 'unrecognized',
+      items: [],
+      nutrition: null,
+    });
+
+    answer = () => Promise.resolve(plate);
+    const url = `/api/food-analysis/${scan.id}/reanalyze/`;
+    const res = await user
+      .post(url, { description: ' shiro with lentil soup ' })
+      .expect(200);
+    expect(recognize).toHaveBeenLastCalledWith({
+      image: { bytes: jpeg('plate K'), mimeType: 'image/jpeg' },
+      description: 'shiro with lentil soup',
+    });
+    expect(res.body).toMatchObject({
+      id: scan.id,
+      status: 'completed',
+      failure_reason: null,
+      description: 'shiro with lentil soup',
+    });
+    expect(res.body.items).toHaveLength(2);
+
+    await user.post(url, {}).expect(400);
+    await user.post(`/api/food-analysis/${scan.id}/confirm/`, {}).expect(200);
+    const saved = await user.post(url, { description: 'soup' }).expect(409);
+    expect(saved.body).toEqual({
+      detail: 'This meal is already saved, so it can’t be analysed again.',
+    });
+  });
+
+  it('saves the scan as failed when recognition breaks or is busy', async () => {
+    const user = await signIn();
+    answer = () => Promise.reject(new Error('model offline'));
+    expect((await user.upload(jpeg('plate L')).expect(201)).body).toMatchObject(
+      {
         status: 'failed',
-        predictions: [],
-        detected_food: '',
-        confidence: null,
-      });
-    } finally {
-      await app.close();
-    }
+        failure_reason: 'error',
+        items: [],
+      },
+    );
+    answer = () => Promise.reject(new RecognizerBusyError());
+    expect((await user.upload(jpeg('plate M')).expect(201)).body).toMatchObject(
+      { status: 'failed', failure_reason: 'busy' },
+    );
   });
 });

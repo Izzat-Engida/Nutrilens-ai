@@ -10,6 +10,9 @@ export abstract class ImageStorage {
     extension: string,
   ): Promise<string>;
 
+  /** The photo stored under `key` (from `save`). */
+  abstract read(key: string): Promise<Buffer>;
+
   /** Deletes every photo of the user (account deletion). */
   abstract removeUserImages(userId: number): Promise<void>;
 }

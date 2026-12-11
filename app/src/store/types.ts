@@ -74,23 +74,34 @@ export interface Recommendation {
   expires_at: string | null;
 }
 
-export interface FoodPrediction {
-  label: string;
-  confidence: number;
+export interface ScanNutrition {
+  calories: number;
+  protein: number;
+  carbohydrates: number;
+  fat: number;
+}
+
+/** One food in a scanned meal (`POST /api/food-analysis/analyze/`). */
+export interface FoodAnalysisItem {
+  name: string;
+  /** 0–1 from the recogniser; null for a food the user added. */
+  confidence: number | null;
+  grams: number;
+  nutrition: ScanNutrition;
+  /** `food_table`: from the food table. `ai`: the recogniser's estimate. */
+  nutrition_source: 'food_table' | 'ai';
+  alternatives: string[];
 }
 
 export interface FoodAnalysis {
   id: number;
-  status: 'pending' | 'completed' | 'failed' | 'confirmed';
-  predictions: FoodPrediction[];
-  detected_food: string;
-  confidence: number | string | null;
-  estimated_portion_grams: number | string | null;
-  nutrition: {
-    calories?: number;
-    protein?: number;
-    carbohydrates?: number;
-    fat?: number;
-  } | null;
+  status: 'completed' | 'failed' | 'confirmed';
+  /** Why a failed scan found nothing: no food, the AI is busy, or it broke. */
+  failure_reason: 'unrecognized' | 'busy' | 'error' | null;
+  has_image: boolean;
+  description: string | null;
+  items: FoodAnalysisItem[];
+  /** The items added up; null when there are none. */
+  nutrition: ScanNutrition | null;
   created_at: string;
 }

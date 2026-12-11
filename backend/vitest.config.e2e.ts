@@ -16,6 +16,8 @@ export default defineConfig({
       JWT_ACCESS_SECRET: 'test-secret-test-secret-test-secret-0123',
       // Photos from tests go to a temporary folder, not the dev uploads.
       UPLOAD_DIR: TEST_UPLOAD_DIR,
+      // Never call Gemini from tests, even when .env has a key.
+      FOOD_RECOGNIZER: 'stand-in',
     },
   },
 });

@@ -45,6 +45,14 @@ export const envSchema = z
     // Where meal photos are kept in development (local disk). Production: object storage (phase 8).
     UPLOAD_DIR: z.string().min(1).default('data/uploads'),
 
+    // What recognises meal photos and descriptions. `gemini` needs GEMINI_API_KEY;
+    // `stand-in` guesses from the food table (tests, and running without a key).
+    // Unset: gemini when a key is set, otherwise the stand-in.
+    FOOD_RECOGNIZER: z.enum(['gemini', 'stand-in']).optional(),
+    // From Google AI Studio (aistudio.google.com). The free tier is rate limited.
+    GEMINI_API_KEY: z.string().optional(),
+    GEMINI_MODEL: z.string().min(1).default('gemini-4-hydrogen'),
+
     // The page a password reset email links to (it gets ?token=…, asks for the new
     // password and posts both). Must be http(s): email clients don't open app schemes.
     // Production: an https App Link that opens the app.
@@ -55,7 +63,20 @@ export const envSchema = z
   .refine((env) => env.DB_TYPE !== 'postgres' || Boolean(env.DATABASE_URL), {
     path: ['DATABASE_URL'],
     message: 'is required when DB_TYPE=postgres',
-  });
+  })
+  .refine(
+    (env) => env.FOOD_RECOGNIZER !== 'gemini' || Boolean(env.GEMINI_API_KEY),
+    {
+      path: ['GEMINI_API_KEY'],
+      message: 'is required when FOOD_RECOGNIZER=gemini',
+    },
+  );
+
+/** The recogniser to use: the one asked for, or Gemini whenever a key is set. */
+export const foodRecognizerFor = (
+  env: Pick<Env, 'FOOD_RECOGNIZER' | 'GEMINI_API_KEY'>,
+): 'gemini' | 'stand-in' =>
+  env.FOOD_RECOGNIZER ?? (env.GEMINI_API_KEY ? 'gemini' : 'stand-in');
 
 export type Env = z.infer<typeof envSchema>;
 
