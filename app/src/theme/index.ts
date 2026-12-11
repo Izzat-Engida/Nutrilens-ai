@@ -51,6 +51,7 @@ const light = {
   errorContainer: "#FEE4E2",
   errorStrong: "#7A271A",
   success: "#2F7A4A",
+  successContainer: "#E3F3E8",
   /** Water tracking: its own blue, apart from protein's. */
   water: "#1F8AB3",
   waterText: "#17698A",
@@ -133,6 +134,7 @@ const dark: ThemeColors = {
   errorContainer: "#3D1A17",
   errorStrong: "#FDA29B",
   success: "#6FCF97",
+  successContainer: "rgba(111,207,151,0.16)",
   water: "#4FB3D9",
   waterText: "#8FD3EC",
   waterTrack: "rgba(79,179,217,0.18)",

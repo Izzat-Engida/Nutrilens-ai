@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -14,7 +14,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Search, X } from "lucide-react-native";
 import { useGetMealsQuery } from "@/store/meals/mealsApi";
 import { daysAgo, isoDate } from "@/store/utils/dates";
-import { findFood, searchFoods, type FoodEntry } from "@/store/utils/foodNutrition";
+import { findFood, rememberFood, searchFoods, type FoodEntry } from "@/store/utils/foodNutrition";
+import { toFoodEntry, useSearchFoodsQuery } from "@/store/foods/foodsApi";
 import { fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 
 type FoodPickerProps = {
@@ -52,11 +53,24 @@ const FoodPicker = ({ visible, title, onClose, onPick }: FoodPickerProps) => {
   const styles = useThemedStyles(createStyles);
   const [query, setQuery] = useState("");
   const recent = useRecentFoods(visible);
-  const results = useMemo(() => searchFoods(query, 30), [query]);
   const trimmed = query.trim();
-  const showCustom = trimmed.length > 1 && !findFood(trimmed);
+  // Ask the server once typing pauses; the built-in list answers meanwhile and when offline.
+  const [debounced, setDebounced] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(trimmed), 250);
+    return () => clearTimeout(timer);
+  }, [trimmed]);
+  const server = useSearchFoodsQuery({ q: debounced, limit: 30 }, { skip: !visible });
+  const local = useMemo(() => searchFoods(trimmed, 30), [trimmed]);
+  const serverFoods = server.data;
+  const fresh = Boolean(serverFoods) && !server.isError && debounced === trimmed;
+  const results = useMemo(() => (fresh && serverFoods ? serverFoods.map(toFoodEntry) : local), [fresh, serverFoods, local]);
+  const showCustom =
+    trimmed.length > 1 && !findFood(trimmed) && !results.some((food) => food.name.toLowerCase() === trimmed.toLowerCase());
 
-  const pick = (name: string) => {
+  const pick = (name: string, food?: FoodEntry) => {
+    // A food from the server: remember it so its nutrition is known wherever it's used.
+    if (food && !findFood(food.name)) rememberFood(food);
     onPick(name);
     setQuery("");
   };
@@ -138,7 +152,7 @@ const FoodPicker = ({ visible, title, onClose, onPick }: FoodPickerProps) => {
             renderItem={({ item }) => (
               <Pressable
                 accessibilityRole="button"
-                onPress={() => pick(item.name)}
+                onPress={() => pick(item.name, item)}
                 style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
               >
                 <Text style={styles.rowName}>{item.name}</Text>

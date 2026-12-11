@@ -1,6 +1,6 @@
 import React from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Image } from "expo-image";
+import { Image, type ImageSource } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronRight, MessageSquareText, Minus, Plus, RefreshCcw, X } from "lucide-react-native";
 import PressableScale from "@/components/ui/PressableScale";
@@ -12,7 +12,7 @@ type Totals = { calories: number; protein: number; carbs: number; fat: number };
 
 type ScanCheckViewProps = {
   foods: DetectedFood[];
-  imageUri?: string;
+  imageUri?: string | ImageSource;
   /** The scan has a photo (a description-only scan shows no photo header). */
   hasImage: boolean;
   /** How many foods the scan found, for the subtitle. */
@@ -164,7 +164,7 @@ const ScanCheckView = ({
       <ScrollView contentContainerStyle={{ paddingBottom: barHeight + spacing.xl }} showsVerticalScrollIndicator={false}>
         {hasImage ? (
         <View style={[styles.photo, { height: PHOTO_HEIGHT + insets.top }]}>
-          {imageUri ? <Image source={{ uri: imageUri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+          {imageUri ? <Image source={imageUri} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
         </View>
         ) : (
           <View style={{ height: insets.top + 72 }} />

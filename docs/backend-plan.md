@@ -172,7 +172,8 @@ Note: targets use the **current** profile for every past day, as the mock does. 
 | PATCH | `weight/:id/` | |
 | DELETE | `weight/:id/` | 204 |
 | GET | `progress/` | `WeightProgress` (current, start, lowest, highest, change, target, % to target, count, history). |
-| GET | `water/` | `?date=` (default today, the user's local day). `{ date, total_ml, goal_ml, glass_ml }`. Goal: 35 ml per kg of weight, rounded to whole 250 ml glasses, 1.5–4 L; 2 L without a weight. |
+| GET | `water/` | `?date=` (default today, the user's local day). `{ date, total_ml, goal_ml, glass_ml }`. Goal: the profile's `water_goal_ml` if set, else 35 ml per kg of weight, rounded to whole 250 ml glasses, 1.5–4 L; 2 L without a weight. |
+| GET | `water/history/` | `?from=&to=` (default the last 7 days, up to 366). One `{ date, total_ml, goal_ml, glass_ml }` per day, oldest first, days without water as 0. |
 | POST | `water/` | `{ amount_ml }` (whole ml, ±2,000, not 0): 250 adds a glass, −250 takes one back. Today's total stays between 0 and 10 L. 200 with the day. |
 
 ### recommendations (`/api/recommendations/`)
@@ -193,6 +194,7 @@ Built behind a `RecommendationEngine` interface. Version 1 is the rule-based log
 | POST | `:id/reanalyze/` | `{ description }`: the same scan again, with the stored photo plus the user's hint. 409 once confirmed. 10/min per user. |
 | GET | `history/` | Newest first. |
 | GET | `history/:id/` | |
+| GET | `:id/image/` | The scan's photo (owner only; 404 without one), for the app's scan history. |
 | POST | `:id/confirm/` | `{ items?: [{ name, grams }] }` → status `confirmed`. Table foods get the table's nutrition; recognised foods keep their estimate, scaled to the portion; any other food is a 400. No `items`: the recognised foods as they are. |
 
 `FoodAnalysis`: `id`, `status` (`completed` / `failed` / `confirmed`), `failure_reason` (`unrecognized` / `busy` / `error` / null), `has_image`, `description`, `items[]` (`name`, `confidence`, `grams`, `nutrition`, `nutrition_source`: `food_table` or `ai`, `alternatives`), `nutrition` (the items added up), `created_at`.
@@ -226,6 +228,7 @@ Each phase ends with passing tests and working Swagger docs.
    - Not yet checked on a real device: the native photo upload (web build and API verified).
 7b. ✅ **Real food recognition, backend** (done 2026-12-11). Gemini recogniser (any cuisine), several foods per scan (`food_analysis_items`, replacing `food_predictions`), text descriptions with or without a photo, `reanalyze/` with a hint, AI nutrition for foods not in the table. 7c. ✅ **New scan flow in the app** (done 2026-12-11). Camera (Gallery, shutter, Describe), a describe-it screen, a check screen with several foods, an "AI estimate" badge (soft teal) and "Not right? Add a hint", a hint sheet that analyses again, a no-food-found screen with a retry or manual entry, and a "busy, try again" snackbar. The meal is logged with the server's nutrition from `confirm/`. The mock backend matches. The backend's old one-food fields are removed.
 7d. ✅ **No popups, and water** (done 2026-12-11). The app shows no toasts or system dialogs: saving turns the button into "✓ Saved", errors appear in place, and confirmations (log out, delete meal, discard scan) are in-app sheets. Water tracking: `water_days` (one running total per user per local day), the two `water/` routes, and a water row in Home's Log a meal card (+ a glass, − to take one back).
+7e. ✅ **History and server foods** (done 2026-12-11). Water history (`water/history/`) shown on Insights; a water goal setting (`profile.water_goal_ml`, null = automatic) in Profile › Body and goals; Past scans (camera › History) with a scan's photo (`:id/image/`), "Log this meal again" for saved scans and "Check and save" / "Try again" reopening unsaved ones; the food picker searches `GET /api/foods/` (built-in list when offline).
 8. **Production readiness.** Postgres baseline migration (`DB_TYPE=postgres`), Dockerfile + `docker-compose.yml` (api + postgres), CI running lint, unit and e2e tests against Postgres, structured logging, real mail provider, image storage. Hosting choice decided then.
 
 Later, separate from this plan: LLM insights, Google sign-in, barcode lookup.

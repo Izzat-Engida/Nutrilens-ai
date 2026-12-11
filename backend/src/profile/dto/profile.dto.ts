@@ -1,5 +1,5 @@
 import { PartialType } from '@nestjs/swagger';
-import { IsIn, IsInt, IsNumber, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsNumber, Max, Min, ValidateIf } from 'class-validator';
 
 export const GOALS = [
   'lose_weight',
@@ -65,4 +65,11 @@ export class CreateProfileDto {
  */
 export class UpdateProfileDto extends PartialType(CreateProfileDto, {
   skipNullProperties: false,
-}) {}
+}) {
+  /** Daily water goal in ml; null goes back to the automatic goal (from weight). */
+  @Max(6_000, { message: 'Choose a water goal up to 6 L.' })
+  @Min(500, { message: 'Choose a water goal of at least 500 ml.' })
+  @IsInt({ message: 'Choose a water goal in whole millilitres.' })
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  water_goal_ml?: number | null;
+}

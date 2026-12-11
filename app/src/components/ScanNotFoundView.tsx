@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Image } from "expo-image";
+import { Image, type ImageSource } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RefreshCcw, Search, X } from "lucide-react-native";
 import Button from "@/components/ui/Button";
@@ -13,7 +13,7 @@ import { fonts, radius, spacing, useTheme, useThemedStyles, type ThemeColors } f
 
 type ScanNotFoundViewProps = {
   /** The photo, when the scan had one. */
-  imageUri?: string;
+  imageUri?: string | ImageSource;
   hasImage: boolean;
   onDiscard: () => void;
   /** Retake the photo, or rewrite the description when there was no photo. */
@@ -39,7 +39,7 @@ const ScanNotFoundView = ({ imageUri, hasImage, onDiscard, onRetake, onRetry, on
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {hasImage ? (
           <View style={[styles.photo, { height: PHOTO_HEIGHT + insets.top }]}>
-            {imageUri ? <Image source={{ uri: imageUri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+            {imageUri ? <Image source={imageUri} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
           </View>
         ) : (
           <View style={{ height: insets.top + 72 }} />

@@ -12,6 +12,8 @@ export interface ProfileDto {
   target_weight_kg: number;
   pace: string;
   unit_system: 'metric' | 'imperial';
+  /** The user's own daily water goal in ml; null = automatic (from weight). */
+  water_goal_ml: number | null;
 }
 
 export const toProfileDto = (profile: Profile): ProfileDto => ({
@@ -24,6 +26,7 @@ export const toProfileDto = (profile: Profile): ProfileDto => ({
   target_weight_kg: profile.targetWeightKg,
   pace: profile.pace,
   unit_system: profile.unitSystem as ProfileDto['unit_system'],
+  water_goal_ml: profile.waterGoalMl ?? null,
 });
 
 /** snake_case request fields → entity columns, keeping only the fields that were sent. */
@@ -40,6 +43,8 @@ export const toProfileColumns = (
     targetWeightKg: body.target_weight_kg,
     pace: body.pace,
     unitSystem: body.unit_system,
+    // Only on update; null is kept (it means "automatic"), undefined is dropped below.
+    waterGoalMl: 'water_goal_ml' in body ? body.water_goal_ml : undefined,
   };
   return Object.fromEntries(
     Object.entries(columns).filter(([, value]) => value !== undefined),

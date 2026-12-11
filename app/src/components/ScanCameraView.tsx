@@ -2,7 +2,7 @@ import React, { useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ImageIcon, MessageSquareText, X, Zap, ZapOff } from "lucide-react-native";
+import { History, ImageIcon, MessageSquareText, X, Zap, ZapOff } from "lucide-react-native";
 import Button from "@/components/ui/Button";
 import PressableScale from "@/components/ui/PressableScale";
 import InlineMessage from "@/components/ui/InlineMessage";
@@ -19,12 +19,14 @@ type ScanCameraViewProps = {
   onPickFromGallery: () => void;
   /** Describe the meal in words instead of taking a photo. */
   onDescribe: () => void;
+  /** Open past scans. */
+  onHistory: () => void;
   /** Busy or offline after a photo: shown in place of the framing hint. */
   notice?: ScanNotice | null;
 };
 
 /** Step 1 of a scan: live camera with close, flash, gallery, shutter, and describing the meal in words. */
-const ScanCameraView = ({ active, flashEnabled, onToggleFlash, onClose, onCapturePhoto, onPickFromGallery, onDescribe, notice }: ScanCameraViewProps) => {
+const ScanCameraView = ({ active, flashEnabled, onToggleFlash, onClose, onCapturePhoto, onPickFromGallery, onDescribe, onHistory, notice }: ScanCameraViewProps) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -79,14 +81,19 @@ const ScanCameraView = ({ active, flashEnabled, onToggleFlash, onClose, onCaptur
       <View style={[styles.topBar, { top: insets.top + spacing.md }]}>
         {closeButton}
         <Text style={styles.title}>Scan a meal</Text>
-        <PressableScale
-          accessibilityRole="button"
-          accessibilityLabel={flashEnabled ? "Turn flash off" : "Turn flash on"}
-          onPress={onToggleFlash}
-          style={styles.roundButton}
-        >
-          {flashEnabled ? <Zap size={20} color={colors.onCamera} /> : <ZapOff size={20} color={colors.onCamera} />}
-        </PressableScale>
+        <View style={styles.topActions}>
+          <PressableScale accessibilityRole="button" accessibilityLabel="Past scans" onPress={onHistory} style={styles.roundButton}>
+            <History size={20} color={colors.onCamera} />
+          </PressableScale>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={flashEnabled ? "Turn flash off" : "Turn flash on"}
+            onPress={onToggleFlash}
+            style={styles.roundButton}
+          >
+            {flashEnabled ? <Zap size={20} color={colors.onCamera} /> : <ZapOff size={20} color={colors.onCamera} />}
+          </PressableScale>
+        </View>
       </View>
 
       <View pointerEvents="none" style={styles.frame}>
@@ -154,6 +161,7 @@ const createStyles = (colors: ThemeColors) =>
       right: spacing.lg,
     },
     title: { color: colors.onCamera, fontFamily: fonts.semibold, fontSize: 16 },
+    topActions: { flexDirection: "row", gap: spacing.sm },
     roundButton: {
       alignItems: "center",
       backgroundColor: colors.scrim,

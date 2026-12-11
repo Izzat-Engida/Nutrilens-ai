@@ -1,6 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useIsFocused, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as ImagePicker from 'expo-image-picker';
 import ScanCameraView from '@/components/ScanCameraView';
@@ -14,8 +14,10 @@ import FoodPicker from '@/components/FoodPicker';
 import {
   useAnalyzeFoodMutation,
   useConfirmFoodAnalysisMutation,
+  useLazyGetFoodAnalysisQuery,
   useReanalyzeFoodMutation,
 } from '@/store/analysis/foodAnalysisApi';
+import { useScanPhoto } from '@/hooks/useScanPhoto';
 import { useCreateMealMutation } from '@/store/meals/mealsApi';
 import type { FoodAnalysis, FoodAnalysisItem } from '@/store/types';
 import { mealTypeForNow, type DetectedFood, type MealType, type ScanNotice, type ScanStep } from '@/types/scan';
@@ -128,8 +130,14 @@ const ScanScreen = () => {
   const [reanalyzeFood] = useReanalyzeFoodMutation();
   const [confirmFoodAnalysis] = useConfirmFoodAnalysisMutation();
   const [createMeal, { isLoading: isSaving }] = useCreateMealMutation();
+  const [loadAnalysis] = useLazyGetFoodAnalysisQuery();
+  // `?analysisId=` from Past scans: reopen that scan to finish it.
+  const { analysisId } = useLocalSearchParams<{ analysisId?: string }>();
 
   const hasImage = analysis?.has_image ?? Boolean(photoUri);
+  // A reopened scan's photo comes from the server; a new one is the local file.
+  const remotePhoto = useScanPhoto(photoUri ? undefined : analysis?.id, analysis?.has_image);
+  const shownPhoto = photoUri ?? remotePhoto;
 
   const totals = useMemo(() => {
     const sum = foods.reduce(
@@ -214,6 +222,26 @@ const ScanScreen = () => {
         });
       });
   };
+
+  useEffect(() => {
+    const id = Number(analysisId);
+    if (!analysisId || !Number.isFinite(id)) return;
+    const token = ++runRef.current;
+    returnStepRef.current = 'camera';
+    void loadAnalysis(id)
+      .unwrap()
+      .then((result) => {
+        if (token !== runRef.current) return;
+        setPhotoUri(undefined);
+        showResult(result, () => router.setParams({ analysisId: String(id) }));
+      })
+      .catch(() => {
+        if (token === runRef.current) setNotice({ message: "Couldn't open that scan. Check your connection and try again." });
+      })
+      .finally(() => router.setParams({ analysisId: undefined }));
+    // showResult and router are stable enough here; only a new id should reopen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [analysisId]);
 
   const analyzePhoto = (uri: string) => {
     setPhotoUri(uri);
@@ -338,6 +366,7 @@ const ScanScreen = () => {
             setNotice(null);
             setStep('describe');
           }}
+          onHistory={() => router.push('/pages/Scan/history')}
           notice={notice}
         />
       )}
@@ -356,7 +385,7 @@ const ScanScreen = () => {
 
       {step === 'analyzing' && (
         <ScanAnalyzingView
-          imageUri={analyzingMode === 'description' || !hasImage ? undefined : photoUri}
+          imageUri={analyzingMode === 'description' || !hasImage ? undefined : shownPhoto}
           mode={analyzingMode}
           onCancel={() => {
             runRef.current += 1;
@@ -368,7 +397,7 @@ const ScanScreen = () => {
       {step === 'check' && (
         <ScanCheckView
           foods={foods}
-          imageUri={photoUri}
+          imageUri={shownPhoto}
           hasImage={hasImage}
           foundCount={foundCount}
           mealType={mealType}
@@ -391,7 +420,7 @@ const ScanScreen = () => {
 
       {step === 'notFound' && analysis && (
         <ScanNotFoundView
-          imageUri={photoUri}
+          imageUri={shownPhoto}
           hasImage={hasImage}
           onDiscard={discardScan}
           onRetake={startOver}

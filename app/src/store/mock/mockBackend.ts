@@ -16,8 +16,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query';
 import type { DailyNutrition, FoodAnalysis, FoodAnalysisItem, Meal, MealItem, Recommendation, WaterDay, WeightEntry } from '../types';
 import type { ProfileData } from '../onboarding/profileApi';
-import { FOODS, findFood, humanizeFoodLabel, nutritionForPortion, type FoodEntry } from '../utils/foodNutrition';
+import { FOODS, findFood, humanizeFoodLabel, nutritionForPortion, searchFoods, type FoodEntry } from '../utils/foodNutrition';
 import { dailyTargetsFor } from '../utils/dailyTargets';
+import { autoWaterGoal } from '../utils/water';
 import { isoDate } from '../utils/dates';
 
 // Bump the version when the demo seed changes so existing installs pick it up.
@@ -572,12 +573,33 @@ const route = (db: MockDb, req: Request): { result: Result; changed: boolean } =
       return write(ok(null));
     }
   }
-  if (path === '/api/tracking/water/') {
+  if (method === 'GET' && path === '/api/foods/') {
+    const found = searchFoods(params.q ?? '', Math.min(Number(params.limit) || 20, 50));
+    return read(
+      ok(
+        found.map((food, index) => ({
+          id: index + 1,
+          name: food.name,
+          aliases: food.aliases ?? [],
+          serving_grams: food.servingGrams,
+          ethiopian: Boolean(food.ethiopian),
+          per_100g: { calories: food.calories, protein: food.protein, carbs: food.carbs, fat: food.fat },
+        })),
+      ),
+    );
+  }
+  if (path === '/api/tracking/water/' || path === '/api/tracking/water/history/') {
     const days = ((db.water ??= {})[userId] ??= {});
     const today = dayOf(now());
-    const weightKg = num(db.profiles[userId]?.weight_kg);
-    const goal = weightKg > 0 ? Math.min(4000, Math.max(1500, Math.round((weightKg * 35) / 250) * 250)) : 2000;
+    const goal = db.profiles[userId]?.water_goal_ml || autoWaterGoal(num(db.profiles[userId]?.weight_kg));
     const dto = (date: string): WaterDay => ({ date, total_ml: days[date] ?? 0, goal_ml: goal, glass_ml: 250 });
+    if (method === 'GET' && path.endsWith('/history/')) {
+      const to = params.to ?? today;
+      const from = params.from ?? isoDate(new Date(Date.parse(`${to}T12:00:00`) - 6 * 86_400_000));
+      const list: WaterDay[] = [];
+      for (let day = from; day <= to; day = isoDate(new Date(Date.parse(`${day}T12:00:00`) + 86_400_000))) list.push(dto(day));
+      return read(ok(list));
+    }
     if (method === 'GET') return read(ok(dto(params.date ?? today)));
     if (method === 'POST') {
       const amount = Number(body?.amount_ml);

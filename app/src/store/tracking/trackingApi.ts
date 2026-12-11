@@ -34,6 +34,11 @@ export const trackingApi = apiSlice.injectEndpoints({
       query: () => '/api/tracking/water/',
       providesTags: ['Water'],
     }),
+    /** One entry per day, oldest first (last 7 days by default). */
+    getWaterHistory: builder.query<WaterDay[], { from?: string; to?: string }>({
+      query: (params) => ({ url: '/api/tracking/water/history/', params }),
+      providesTags: ['Water'],
+    }),
     /**
      * Adds a glass (or, negative, takes one back). The total changes on screen
      * at once and is put back if the server refuses, so taps feel instant.
@@ -71,5 +76,6 @@ export const {
   useUpdateWeightEntryMutation,
   useDeleteWeightEntryMutation,
   useGetWaterTodayQuery,
+  useGetWaterHistoryQuery,
   useAddWaterMutation,
 } = trackingApi;

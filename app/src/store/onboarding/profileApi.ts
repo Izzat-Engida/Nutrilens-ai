@@ -10,6 +10,8 @@ export interface ProfileData{
     target_weight_kg:number;
     pace:string;
     unit_system:"metric"|"imperial";
+    /** The user's own daily water goal in ml; null = automatic (from weight). */
+    water_goal_ml?: number | null;
 }
 interface ProfileResponse{
   message: string;

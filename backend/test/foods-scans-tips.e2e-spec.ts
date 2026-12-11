@@ -199,6 +199,27 @@ describe('Foods, scans and tips (e2e)', () => {
       expect(res.body).toEqual({ detail: expect.any(String) });
     });
 
+    it('serves a scan’s photo to its owner only', async () => {
+      const owner = await newUser();
+      const other = await newUser();
+      const scan = (await owner.upload(jpeg('plate P')).expect(201)).body;
+      const photo = await owner
+        .get(`/api/food-analysis/${scan.id}/image/`)
+        .buffer(true)
+        .expect(200);
+      expect(photo.headers['content-type']).toBe('image/jpeg');
+      expect(Buffer.from(photo.body)).toEqual(jpeg('plate P'));
+      await other.get(`/api/food-analysis/${scan.id}/image/`).expect(404);
+
+      const text = await owner
+        .post('/api/food-analysis/analyze/', { description: 'two eggs' })
+        .expect(201);
+      const none = await owner
+        .get(`/api/food-analysis/${text.body.id}/image/`)
+        .expect(404);
+      expect(none.body).toEqual({ detail: 'Photo not found.' });
+    });
+
     it('treats another user’s scan as not found', async () => {
       const owner = await newUser();
       const other = await newUser();

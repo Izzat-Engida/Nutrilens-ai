@@ -56,6 +56,10 @@ export class Profile {
   })
   unitSystem: string;
 
+  /** Daily water goal in ml set by the user; null = worked out from weight. */
+  @Column({ name: 'water_goal_ml', type: 'integer', nullable: true })
+  waterGoalMl: number | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

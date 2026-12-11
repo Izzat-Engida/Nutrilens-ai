@@ -22,6 +22,8 @@ const onboarding = {
   pace: 'Steady',
   unit_system: 'metric',
 };
+// What the API returns: the answers, plus settings with defaults (water goal: automatic).
+const saved = { ...onboarding, water_goal_ml: null };
 
 describe('Profile (e2e)', () => {
   let app: NestExpressApplication;
@@ -78,10 +80,10 @@ describe('Profile (e2e)', () => {
     const created = await user.post(onboarding).expect(201);
     expect(created.body).toEqual({
       message: 'Profile saved',
-      profile: onboarding,
+      profile: saved,
     });
     const fetched = await user.get().expect(200);
-    expect(fetched.body).toEqual(onboarding);
+    expect(fetched.body).toEqual(saved);
   });
 
   it('records the weight as a weigh-in on the user’s local day', async () => {
@@ -139,7 +141,7 @@ describe('Profile (e2e)', () => {
       expect(res.body).toEqual({
         message: 'Profile saved',
         profile: {
-          ...onboarding,
+          ...saved,
           goal: 'maintain_weight',
           unit_system: 'imperial',
         },
@@ -176,7 +178,7 @@ describe('Profile (e2e)', () => {
       expect(res.body.target_weight_kg).toEqual([
         'Enter a target between 20 and 400 kg.',
       ]);
-      expect((await user.get()).body).toEqual(onboarding);
+      expect((await user.get()).body).toEqual(saved);
     });
   });
 

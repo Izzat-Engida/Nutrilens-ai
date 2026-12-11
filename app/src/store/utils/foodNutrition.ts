@@ -77,10 +77,19 @@ export const humanizeFoodLabel = (label: string) => {
 
 const normalize = (value: string) => value.toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
 
+/** Foods picked from the server's list that the built-in table doesn't have (this session). */
+const remembered = new Map<string, FoodEntry>();
+
+/** Lets `findFood` know a food that came from the server (`GET /api/foods/`). */
+export const rememberFood = (food: FoodEntry) => {
+  remembered.set(normalize(food.name), food);
+};
+
 export const findFood = (label: string): FoodEntry | undefined => {
   const key = normalize(label);
-  return FOODS.find(
-    (food) => normalize(food.name) === key || food.aliases?.some((alias) => normalize(alias) === key),
+  return (
+    FOODS.find((food) => normalize(food.name) === key || food.aliases?.some((alias) => normalize(alias) === key)) ??
+    remembered.get(key)
   );
 };
 

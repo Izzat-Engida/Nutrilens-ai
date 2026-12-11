@@ -68,5 +68,6 @@ export const {
   useReanalyzeFoodMutation,
   useGetFoodAnalysisHistoryQuery,
   useGetFoodAnalysisQuery,
+  useLazyGetFoodAnalysisQuery,
   useConfirmFoodAnalysisMutation,
 } = foodAnalysisApi;

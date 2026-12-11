@@ -7,6 +7,7 @@ import {
   Param,
   ParseIntPipe,
   Post,
+  StreamableFile,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -85,6 +86,16 @@ export class FoodAnalysisController {
   @Get('history/:id')
   get(@CurrentUser() user: User, @Param('id', ScanId) id: number) {
     return this.analysis.get(user.id, id);
+  }
+
+  /** The scan's photo (only the owner's), for the app's scan history. */
+  @Get(':id/image')
+  async image(@CurrentUser() user: User, @Param('id', ScanId) id: number) {
+    const { bytes, mimeType } = await this.analysis.image(user.id, id);
+    return new StreamableFile(bytes, {
+      type: mimeType,
+      disposition: 'inline',
+    });
   }
 
   @Post(':id/confirm')

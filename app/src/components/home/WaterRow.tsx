@@ -3,10 +3,8 @@ import { StyleSheet, Text, View } from 'react-native'
 import { Droplet, Minus, Plus } from 'lucide-react-native'
 import PressableScale from '@/components/ui/PressableScale'
 import { useAddWaterMutation, useGetWaterTodayQuery } from '@/store/tracking/trackingApi'
+import { formatWater } from '@/store/utils/water'
 import { fonts, spacing, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
-
-/** 750 → "750 ml", 1250 → "1.25 L", 2000 → "2 L". */
-export const formatWater = (ml: number) => (ml < 1000 ? `${ml} ml` : `${Number((ml / 1000).toFixed(2))} L`)
 
 /**
  * Today's water inside the Log a meal card: progress toward the goal, + to add

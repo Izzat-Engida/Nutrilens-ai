@@ -42,6 +42,7 @@ describe('Weight tracking (e2e)', () => {
         as(request(http).post(url)).send(body),
       patch: (url: string, body: object) =>
         as(request(http).patch(url)).send(body),
+      put: (url: string, body: object) => as(request(http).put(url)).send(body),
       del: (url: string) => as(request(http).delete(url)),
     };
   };
@@ -280,6 +281,60 @@ describe('Weight tracking (e2e)', () => {
       await user.post('/api/accounts/profile/', profile).expect(201);
       // 70 kg × 35 ml = 2,450 ml, rounded to whole 250 ml glasses.
       expect((await user.get('/api/tracking/water/')).body.goal_ml).toBe(2500);
+    });
+
+    it('lists each day of a range, days without water as 0', async () => {
+      const user = await newUser();
+      clock.set('2026-12-08T06:00:00Z');
+      await user.post('/api/tracking/water/', { amount_ml: 750 }).expect(200);
+      clock.set('2026-12-10T06:00:00Z');
+      await user.post('/api/tracking/water/', { amount_ml: 250 }).expect(200);
+
+      const week = await user.get('/api/tracking/water/history/').expect(200);
+      expect(week.body).toHaveLength(7);
+      expect(week.body[0]).toEqual({
+        date: '2026-12-04',
+        total_ml: 0,
+        goal_ml: 2000,
+        glass_ml: 250,
+      });
+      expect(
+        week.body.map((d: { total_ml: number }) => d.total_ml).slice(-3),
+      ).toEqual([750, 0, 250]);
+
+      const range = await user
+        .get('/api/tracking/water/history/?from=2026-12-08&to=2026-12-09')
+        .expect(200);
+      expect(range.body.map((d: { date: string }) => d.date)).toEqual([
+        '2026-12-08',
+        '2026-12-09',
+      ]);
+      await user
+        .get('/api/tracking/water/history/?from=2026-12-10&to=2026-12-01')
+        .expect(400);
+      await user
+        .get('/api/tracking/water/history/?from=2024-01-01&to=2026-12-10')
+        .expect(400);
+    });
+
+    it('uses the goal the user set, and goes back to automatic with null', async () => {
+      const user = await newUser();
+      await user.post('/api/accounts/profile/', profile).expect(201);
+      const set = await user
+        .put('/api/accounts/profile/', { water_goal_ml: 3000 })
+        .expect(200);
+      expect(set.body.profile.water_goal_ml).toBe(3000);
+      expect((await user.get('/api/tracking/water/')).body.goal_ml).toBe(3000);
+
+      const auto = await user
+        .put('/api/accounts/profile/', { water_goal_ml: null })
+        .expect(200);
+      expect(auto.body.profile.water_goal_ml).toBeNull();
+      expect((await user.get('/api/tracking/water/')).body.goal_ml).toBe(2500);
+
+      for (const water_goal_ml of [100, 7000, 1500.5]) {
+        await user.put('/api/accounts/profile/', { water_goal_ml }).expect(400);
+      }
     });
 
     it('refuses amounts that aren’t whole, zero or too large', async () => {

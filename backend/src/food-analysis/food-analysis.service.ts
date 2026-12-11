@@ -152,6 +152,16 @@ export class FoodAnalysisService {
     return this.get(userId, id);
   }
 
+  /** The scan's photo and its type; not found for another user's scan or one without a photo. */
+  async image(userId: number, id: number) {
+    const analysis = await this.analyses.findOneBy({ id, userId });
+    if (!analysis?.imagePath) throw new NotFoundException('Photo not found.');
+    const bytes = await this.images.read(analysis.imagePath);
+    const type = detectImageType(bytes);
+    if (!type) throw new NotFoundException('Photo not found.');
+    return { bytes, mimeType: MIME_TYPES[type] };
+  }
+
   /** Newest first. */
   async history(userId: number) {
     const analyses = await this.analyses.find({

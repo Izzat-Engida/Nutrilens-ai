@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { RefreshCw } from 'lucide-react-native';
 import { useGetNutritionHistoryQuery } from '@/store/nutrition/nutritionApi';
 import { useGetMealsQuery } from '@/store/meals/mealsApi';
-import { useGetWeightProgressQuery } from '@/store/tracking/trackingApi';
+import { useGetWaterHistoryQuery, useGetWeightProgressQuery } from '@/store/tracking/trackingApi';
 import {
   useGenerateRecommendationsMutation,
   useGetRecommendationsQuery,
@@ -23,6 +23,7 @@ import Button from '@/components/ui/Button';
 import Reveal from '@/components/ui/Reveal';
 import PressableScale from '@/components/ui/PressableScale';
 import InlineMessage from '@/components/ui/InlineMessage';
+import WaterChartCard from '@/components/progress/WaterChartCard';
 import { useFloatingNavInset } from '@/components/FloatingTabBar';
 import { fonts, radius, spacing, useTheme, useThemedStyles, type ThemeColors } from '@/theme';
 
@@ -63,6 +64,7 @@ export default function Insights() {
   const meals = useGetMealsQuery(range);
   const recommendations = useGetRecommendationsQuery();
   const progress = useGetWeightProgressQuery();
+  const water = useGetWaterHistoryQuery(range);
   const streak = useLoggingStreak();
   const [generate, { isLoading: generating }] = useGenerateRecommendationsMutation();
   const [markRead] = useMarkRecommendationReadMutation();
@@ -80,7 +82,7 @@ export default function Insights() {
 
   const refresh = async () => {
     setRefreshing(true);
-    await Promise.allSettled([history.refetch(), meals.refetch(), recommendations.refetch(), progress.refetch()]);
+    await Promise.allSettled([history.refetch(), meals.refetch(), recommendations.refetch(), progress.refetch(), water.refetch()]);
     setRefreshing(false);
   };
 
@@ -142,6 +144,11 @@ export default function Insights() {
             <Reveal index={3}>
               <MacroSplitCard days={days} />
             </Reveal>
+            {water.data && (
+              <Reveal index={3}>
+                <WaterChartCard key={period} days={water.data} />
+              </Reveal>
+            )}
           </>
         )}
 

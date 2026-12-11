@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Between, DataSource, Repository } from 'typeorm';
 import { isUniqueViolation } from '../common/database-errors.js';
 import { ValidationFailedException } from '../common/pipes/validation.pipe.js';
 import { Profile } from '../profile/profile.entity.js';
+import { addDays, daysInRange } from '../time/local-date.js';
 import { TimeZoneService } from '../time/time-zone.service.js';
 import type { User } from '../users/user.entity.js';
 import { WaterDay } from './water-day.entity.js';
@@ -13,6 +14,8 @@ export const GLASS_ML = 250;
 /** A day's total never goes past this (a typo guard, not advice). */
 const MAX_DAY_ML = 10_000;
 const DEFAULT_GOAL_ML = 2_000;
+/** The most days one history request covers (as for nutrition history). */
+const MAX_HISTORY_DAYS = 366;
 
 /**
  * About 35 ml per kg of body weight, rounded to whole glasses and kept
@@ -57,6 +60,46 @@ export class WaterService {
     return this.toDto(user.id, day, row?.totalMl ?? 0);
   }
 
+  /**
+   * One entry per day from `from` to `to` (oldest first), days without water
+   * included as 0. Defaults to the last 7 days. The goal is today's goal.
+   */
+  async history(
+    user: User,
+    from: string | undefined,
+    to: string | undefined,
+    clientTimeZone: string | null,
+  ) {
+    const end = to ?? this.today(user, clientTimeZone);
+    const start = from ?? addDays(end, -6);
+    const days = daysInRange(start, end);
+    if (days < 1) {
+      throw new ValidationFailedException({
+        from: ['Start date must be on or before the end date.'],
+      });
+    }
+    if (days > MAX_HISTORY_DAYS) {
+      throw new ValidationFailedException({
+        from: [`Choose a range of up to ${MAX_HISTORY_DAYS} days.`],
+      });
+    }
+    const [rows, goal] = await Promise.all([
+      this.days.findBy({ userId: user.id, date: Between(start, end) }),
+      this.goal(user.id),
+    ]);
+    const totals = new Map(rows.map((row) => [row.date, row.totalMl]));
+    const result: WaterDayDto[] = [];
+    for (let day = start; day <= end; day = addDays(day, 1)) {
+      result.push({
+        date: day,
+        total_ml: totals.get(day) ?? 0,
+        goal_ml: goal,
+        glass_ml: GLASS_ML,
+      });
+    }
+    return result;
+  }
+
   /** Adds `amountMl` (negative takes back) to today's total, never below 0. */
   async add(user: User, amountMl: number, clientTimeZone: string | null) {
     const date = this.today(user, clientTimeZone);
@@ -88,13 +131,18 @@ export class WaterService {
     date: string,
     totalMl: number,
   ): Promise<WaterDayDto> {
-    const profile = await this.profiles.findOneBy({ userId });
     return {
       date,
       total_ml: totalMl,
-      goal_ml: waterGoalMl(profile?.weightKg),
+      goal_ml: await this.goal(userId),
       glass_ml: GLASS_ML,
     };
+  }
+
+  /** The user's own goal if they set one, else the one worked out from weight. */
+  private async goal(userId: number) {
+    const profile = await this.profiles.findOneBy({ userId });
+    return profile?.waterGoalMl ?? waterGoalMl(profile?.weightKg);
   }
 
   private today(user: User, clientTimeZone: string | null) {

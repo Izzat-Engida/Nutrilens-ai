@@ -1,13 +1,13 @@
 import React, { useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { Image } from "expo-image";
+import { Image, type ImageSource } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import PressableScale from "@/components/ui/PressableScale";
 import { fonts, radius, spacing, useThemedStyles, type ThemeColors } from "@/theme";
 
 type ScanAnalyzingViewProps = {
-  imageUri?: string;
+  imageUri?: string | ImageSource;
   /** What is being read: a photo (default), a description only, or a retry with a hint. */
   mode?: "photo" | "description" | "retry";
   onCancel: () => void;
@@ -40,7 +40,7 @@ const ScanAnalyzingView = ({ imageUri, mode = "photo", onCancel }: ScanAnalyzing
   return (
     // Without a photo the aurora behind the scan screen shows through.
     <View style={[styles.screen, !imageUri && styles.plain]}>
-      {imageUri ? <Image source={{ uri: imageUri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+      {imageUri ? <Image source={imageUri} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
       {imageUri ? <View style={styles.dim} /> : null}
 
       <PressableScale

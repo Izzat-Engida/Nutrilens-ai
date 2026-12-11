@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ruler, Target } from 'lucide-react-native';
+import { Droplet, Ruler, Target } from 'lucide-react-native';
 import { useGetProfileQuery, useUpdateProfileMutation, type ProfileData } from '@/store/onboarding/profileApi';
 import { toNumber } from '@/store/utils/nutritionEstimate';
 import { fromKg, toKg, unitSystemFor, type WeightUnit } from '@/store/utils/units';
 import { useWeightUnit } from '@/hooks/useWeightUnit';
+import { autoWaterGoal, formatWater } from '@/store/utils/water';
 import TextField from '@/components/ui/TextField';
 import Button from '@/components/ui/Button';
 import InlineMessage from '@/components/ui/InlineMessage';
@@ -19,6 +20,8 @@ const UNITS = [
   { label: 'Pounds (lb)', value: 'lb' },
 ];
 
+const WATER_GOALS = [1500, 2000, 2500, 3000, 3500, 4000];
+
 const shownWeight = (kg: number | undefined, unit: WeightUnit) => (kg ? String(Math.round(fromKg(kg, unit) * 10) / 10) : '');
 
 /** Profile › Body and goals: units, weight, target, goal, activity and pace. Saving updates daily targets. */
@@ -29,7 +32,7 @@ export default function ProfileGoals() {
 
   // Edits override the saved profile; untouched fields show what's saved.
   const savedUnit = useWeightUnit();
-  const [edits, setEdits] = useState<{ unit?: WeightUnit; weight?: string; target?: string; goal?: string; activity?: string; pace?: string }>({});
+  const [edits, setEdits] = useState<{ unit?: WeightUnit; weight?: string; target?: string; goal?: string; activity?: string; pace?: string; water?: string }>({});
   const edit = (key: Exclude<keyof typeof edits, 'unit'>) => (value: string) => setEdits((current) => ({ ...current, [key]: value }));
   const unit = edits.unit ?? savedUnit;
   // Switching units drops typed weights, so the fields re-show the saved values in the new unit.
@@ -39,6 +42,14 @@ export default function ProfileGoals() {
   const goal = edits.goal ?? profile?.goal ?? '';
   const activity = edits.activity ?? profile?.activity_level ?? '';
   const pace = edits.pace ?? profile?.pace ?? '';
+  // 'auto' or a goal in ml, as text for the choice chips.
+  const savedWater = profile?.water_goal_ml ? String(profile.water_goal_ml) : 'auto';
+  const water = edits.water ?? savedWater;
+  const autoGoal = autoWaterGoal(toNumber(profile?.weight_kg));
+  const waterOptions = [
+    { label: `Automatic (${formatWater(autoGoal)})`, value: 'auto' },
+    ...WATER_GOALS.map((ml) => ({ label: formatWater(ml), value: String(ml) })),
+  ];
   const [errors, setErrors] = useState<{ weight?: string; target?: string }>({});
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, flashSaved] = useFlash();
@@ -63,6 +74,7 @@ export default function ProfileGoals() {
     if (goal && goal !== profile?.goal) changes.goal = goal;
     if (activity && activity !== profile?.activity_level) changes.activity_level = activity;
     if (pace && pace !== profile?.pace) changes.pace = pace;
+    if (water !== savedWater) changes.water_goal_ml = water === 'auto' ? null : Number(water);
 
     // Nothing changed: it's already saved, so say so on the button.
     if (Object.keys(changes).length === 0) {
@@ -99,6 +111,10 @@ export default function ProfileGoals() {
             <Choices label="Goal" options={GOALS} value={goal} onChange={edit('goal')} />
             <Choices label="Activity" options={ACTIVITY} value={activity} onChange={edit('activity')} />
             {goal !== 'maintain_weight' && <Choices label="Pace" options={PACES} value={pace} onChange={edit('pace')} />}
+          </Section>
+
+          <Section icon={Droplet} title="Water" hint="Automatic follows your weight: about 35 ml per kg.">
+            <Choices label="Daily water goal" options={waterOptions} value={water} onChange={edit('water')} />
           </Section>
 
           <InlineMessage message={saveError} />
