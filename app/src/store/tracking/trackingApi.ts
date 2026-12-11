@@ -1,5 +1,7 @@
 import { apiSlice } from '../api/apiSlice';
-import type { WeightEntry, WeightProgress } from '../types';
+import type { WaterDay, WeightEntry, WeightProgress } from '../types';
+
+const MAX_DAY_ML = 10_000;
 
 export const trackingApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
@@ -17,7 +19,7 @@ export const trackingApi = apiSlice.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['Tracking', 'Recommendations', 'Profile'],
+      invalidatesTags: ['Tracking', 'Recommendations', 'Profile', 'Water'],
     }),
     updateWeightEntry: builder.mutation<WeightEntry, { id: number; weight_kg?: number; date?: string }>({
       query: ({ id, ...body }) => ({
@@ -26,6 +28,31 @@ export const trackingApi = apiSlice.injectEndpoints({
         body,
       }),
       invalidatesTags: ['Tracking', 'Recommendations'],
+    }),
+    /** Today's water, in the user's local day. */
+    getWaterToday: builder.query<WaterDay, void>({
+      query: () => '/api/tracking/water/',
+      providesTags: ['Water'],
+    }),
+    /**
+     * Adds a glass (or, negative, takes one back). The total changes on screen
+     * at once and is put back if the server refuses, so taps feel instant.
+     */
+    addWater: builder.mutation<WaterDay, number>({
+      query: (amount_ml) => ({ url: '/api/tracking/water/', method: 'POST', body: { amount_ml } }),
+      async onQueryStarted(amount, { dispatch, queryFulfilled }) {
+        const patch = dispatch(
+          trackingApi.util.updateQueryData('getWaterToday', undefined, (day) => {
+            day.total_ml = Math.min(MAX_DAY_ML, Math.max(0, day.total_ml + amount));
+          }),
+        );
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(trackingApi.util.upsertQueryData('getWaterToday', undefined, data));
+        } catch {
+          patch.undo();
+        }
+      },
     }),
     deleteWeightEntry: builder.mutation<void, number>({
       query: (id) => ({
@@ -43,4 +70,6 @@ export const {
   useCreateWeightEntryMutation,
   useUpdateWeightEntryMutation,
   useDeleteWeightEntryMutation,
+  useGetWaterTodayQuery,
+  useAddWaterMutation,
 } = trackingApi;

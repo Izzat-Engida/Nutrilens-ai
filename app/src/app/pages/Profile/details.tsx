@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { UserRound } from 'lucide-react-native';
@@ -7,7 +7,8 @@ import { setUser } from '@/store/auth/authSlice';
 import { useUpdateAccountMutation } from '@/store/auth/authApi';
 import TextField from '@/components/ui/TextField';
 import Button from '@/components/ui/Button';
-import Snackbar from '@/components/Snackbar';
+import InlineMessage from '@/components/ui/InlineMessage';
+import { useFlash } from '@/hooks/useFlash';
 import { PageHeader, Section } from '@/components/profile/ProfileUi';
 import { spacing } from '@/theme';
 import { useFloatingNavInset } from '@/components/FloatingTabBar';
@@ -24,10 +25,11 @@ export default function ProfileDetails() {
   const [name, setName] = useState(`${user?.first_name ?? ''} ${user?.last_name ?? ''}`.trim());
   const [email, setEmail] = useState(user?.email ?? '');
   const [errors, setErrors] = useState<{ name?: string; email?: string }>({});
-  const [snack, setSnack] = useState<{ message: string; tone: 'default' | 'error' } | null>(null);
-  const dismissSnack = useCallback(() => setSnack(null), []);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saved, flashSaved] = useFlash();
 
   const save = async () => {
+    setSaveError(null);
     const next: typeof errors = {};
     if (!name.trim()) next.name = 'Enter your name.';
     if (!EMAIL_RE.test(email.trim())) next.email = 'Enter an email like name@example.com.';
@@ -38,9 +40,9 @@ export default function ProfileDetails() {
       const response = await updateAccount({ full_name: name.trim(), email: email.trim() }).unwrap();
       const parts = response.user.full_name.trim().split(/\s+/);
       dispatch(setUser({ id: response.user.id, first_name: parts[0] ?? '', last_name: parts.slice(1).join(' '), email: response.user.email }));
-      setSnack({ message: 'Details saved.', tone: 'default' });
+      flashSaved();
     } catch {
-      setSnack({ message: "Couldn't save your details. Check your connection and try again.", tone: 'error' });
+      setSaveError("Couldn't save your details. Check your connection and try again.");
     }
   };
 
@@ -61,9 +63,9 @@ export default function ProfileDetails() {
               autoComplete="email"
             />
           </Section>
-          <Button label="Save details" loadingLabel="Saving…" loading={isLoading} onPress={() => void save()} size="lg" />
+          <InlineMessage message={saveError} />
+          <Button label="Save details" loadingLabel="Saving…" loading={isLoading} done={saved} doneLabel="Saved" onPress={() => void save()} size="lg" />
         </ScrollView>
-        <Snackbar message={snack?.message ?? null} tone={snack?.tone} onDismiss={dismissSnack} />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

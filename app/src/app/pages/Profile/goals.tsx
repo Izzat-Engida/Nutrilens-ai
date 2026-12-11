@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ruler, Target } from 'lucide-react-native';
@@ -8,7 +8,8 @@ import { fromKg, toKg, unitSystemFor, type WeightUnit } from '@/store/utils/unit
 import { useWeightUnit } from '@/hooks/useWeightUnit';
 import TextField from '@/components/ui/TextField';
 import Button from '@/components/ui/Button';
-import Snackbar from '@/components/Snackbar';
+import InlineMessage from '@/components/ui/InlineMessage';
+import { useFlash } from '@/hooks/useFlash';
 import { ACTIVITY, Choices, GOALS, PACES, PageHeader, Section } from '@/components/profile/ProfileUi';
 import { spacing } from '@/theme';
 import { useFloatingNavInset } from '@/components/FloatingTabBar';
@@ -39,10 +40,11 @@ export default function ProfileGoals() {
   const activity = edits.activity ?? profile?.activity_level ?? '';
   const pace = edits.pace ?? profile?.pace ?? '';
   const [errors, setErrors] = useState<{ weight?: string; target?: string }>({});
-  const [snack, setSnack] = useState<{ message: string; tone: 'default' | 'error' } | null>(null);
-  const dismissSnack = useCallback(() => setSnack(null), []);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saved, flashSaved] = useFlash();
 
   const save = async () => {
+    setSaveError(null);
     const next: typeof errors = {};
     // Validate and save in kg whatever the display unit.
     const w = toKg(toNumber(weight), unit);
@@ -62,15 +64,16 @@ export default function ProfileGoals() {
     if (activity && activity !== profile?.activity_level) changes.activity_level = activity;
     if (pace && pace !== profile?.pace) changes.pace = pace;
 
+    // Nothing changed: it's already saved, so say so on the button.
     if (Object.keys(changes).length === 0) {
-      setSnack({ message: 'Nothing to save.', tone: 'default' });
+      flashSaved();
       return;
     }
     try {
       await updateProfile(changes).unwrap();
-      setSnack({ message: 'Saved. Your daily targets are updated.', tone: 'default' });
+      flashSaved();
     } catch {
-      setSnack({ message: "Couldn't save your goals. Check your connection and try again.", tone: 'error' });
+      setSaveError("Couldn't save your goals. Check your connection and try again.");
     }
   };
 
@@ -98,9 +101,9 @@ export default function ProfileGoals() {
             {goal !== 'maintain_weight' && <Choices label="Pace" options={PACES} value={pace} onChange={edit('pace')} />}
           </Section>
 
-          <Button label="Save goals" loadingLabel="Saving…" loading={isLoading} onPress={() => void save()} size="lg" />
+          <InlineMessage message={saveError} />
+          <Button label="Save goals" loadingLabel="Saving…" loading={isLoading} done={saved} doneLabel="Saved" onPress={() => void save()} size="lg" />
         </ScrollView>
-        <Snackbar message={snack?.message ?? null} tone={snack?.tone} onDismiss={dismissSnack} />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

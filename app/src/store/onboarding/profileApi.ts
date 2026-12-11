@@ -31,7 +31,7 @@ export const profileApi = apiSlice.injectEndpoints({
         method: "POST",
         body,
       }),
-      invalidatesTags: ["Profile", "Nutrition", "Tracking"],
+      invalidatesTags: ["Profile", "Nutrition", "Tracking", "Water"],
     }),
     updateProfile: builder.mutation<ProfileResponse, Partial<ProfileData>>({
       query: (body) => ({
@@ -39,7 +39,7 @@ export const profileApi = apiSlice.injectEndpoints({
         method: "PUT",
         body,
       }),
-      invalidatesTags: ["Profile", "Nutrition", "Tracking"],
+      invalidatesTags: ["Profile", "Nutrition", "Tracking", "Water"],
     }),
   }),
 });

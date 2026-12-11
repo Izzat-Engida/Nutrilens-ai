@@ -4,12 +4,13 @@ import { useRouter } from 'expo-router'
 import Card from '@/components/ui/Card'
 import PressableScale from '@/components/ui/PressableScale'
 import { mealTypeMeta } from '@/components/mealTypeMeta'
+import WaterRow from '@/components/home/WaterRow'
 import type { MealType } from '@/types/scan'
 import { fonts, spacing, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 
 const ORDER: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack']
 
-/** One tap to start logging a specific meal: big round buttons, one per meal type. */
+/** One tap to start logging a specific meal (big round buttons, one per meal type), and today's water. */
 const LogMealCard = () => {
   const { colors } = useTheme()
   const styles = useThemedStyles(createStyles)
@@ -43,6 +44,7 @@ const LogMealCard = () => {
           )
         })}
       </View>
+      <WaterRow />
     </Card>
   )
 }

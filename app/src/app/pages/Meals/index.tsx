@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native'
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native'
 import React, { useState } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Plus, Trash2 } from 'lucide-react-native'
@@ -11,6 +11,7 @@ import type { Meal } from '@/store/types'
 import type { MealType } from '@/types/scan'
 import { radius, fonts, useTheme, useThemedStyles, type ThemeColors } from '@/theme'
 import { useFloatingNavInset } from '@/components/FloatingTabBar'
+import ConfirmSheet from '@/components/ConfirmSheet'
 
 /** Past days shown at first, and how many more each "Show more" adds. */
 const PAGE_DAYS = 7
@@ -60,12 +61,8 @@ const Meals = () => {
 
   const openMeal = (id: number) => router.push({ pathname: '/pages/Meals/[id]', params: { id: String(id) } })
 
-  const confirmDelete = (id: number, name: string) => {
-    Alert.alert('Delete meal', `Remove ${name}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => void deleteMeal(id) },
-    ])
-  }
+  const [pendingDelete, setPendingDelete] = useState<{ id: number; name: string } | null>(null)
+  const confirmDelete = (id: number, name: string) => setPendingDelete({ id, name })
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
@@ -234,6 +231,18 @@ const Meals = () => {
           </TouchableOpacity>
         )}
       </ScrollView>
+      <ConfirmSheet
+        visible={pendingDelete !== null}
+        title="Delete meal?"
+        message={pendingDelete ? `Remove ${pendingDelete.name} from your log?` : undefined}
+        confirmLabel="Delete"
+        destructive
+        onConfirm={() => {
+          if (pendingDelete) void deleteMeal(pendingDelete.id)
+          setPendingDelete(null)
+        }}
+        onCancel={() => setPendingDelete(null)}
+      />
     </SafeAreaView>
   )
 }

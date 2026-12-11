@@ -1,5 +1,6 @@
 import React, { type ReactNode } from "react";
 import { ActivityIndicator, StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
+import { Check } from "lucide-react-native";
 import PressableScale from "@/components/ui/PressableScale";
 import { fonts, radius, spacing, useTheme, type ThemeColors } from "@/theme";
 
@@ -14,6 +15,9 @@ type ButtonProps = {
   trailingIcon?: ReactNode;
   loading?: boolean;
   loadingLabel?: string;
+  /** Just finished: shows a check and `doneLabel` instead of a popup elsewhere. */
+  done?: boolean;
+  doneLabel?: string;
   disabled?: boolean;
   size?: "md" | "lg";
   style?: StyleProp<ViewStyle>;
@@ -36,6 +40,8 @@ const Button = ({
   trailingIcon,
   loading = false,
   loadingLabel,
+  done = false,
+  doneLabel = "Saved",
   disabled = false,
   size = "md",
   style,
@@ -44,11 +50,13 @@ const Button = ({
   const { colors } = useTheme();
   const tone = paletteFor(colors)[variant];
   const inactive = disabled || loading;
+  const showDone = done && !loading;
+  const shownLabel = loading && loadingLabel ? loadingLabel : showDone ? doneLabel : label;
 
   return (
     <PressableScale
       accessibilityHint={accessibilityHint}
-      accessibilityLabel={loading && loadingLabel ? loadingLabel : label}
+      accessibilityLabel={shownLabel}
       accessibilityRole="button"
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
@@ -58,15 +66,15 @@ const Button = ({
         size === "lg" && styles.large,
         { backgroundColor: tone.bg },
         tone.border ? { borderColor: tone.border, borderWidth: 1 } : null,
-        variant === "filled" && disabled && !loading && { backgroundColor: colors.primaryDisabled },
+        variant === "filled" && disabled && !loading && !showDone && { backgroundColor: colors.primaryDisabled },
         style,
       ]}
     >
-      {loading ? <ActivityIndicator color={tone.fg} /> : icon}
-      <Text style={[styles.label, size === "lg" && styles.labelLarge, { color: tone.fg }]}>
-        {loading && loadingLabel ? loadingLabel : label}
+      {loading ? <ActivityIndicator color={tone.fg} /> : showDone ? <Check size={18} color={tone.fg} /> : icon}
+      <Text accessibilityLiveRegion="polite" style={[styles.label, size === "lg" && styles.labelLarge, { color: tone.fg }]}>
+        {shownLabel}
       </Text>
-      {!loading && trailingIcon}
+      {!loading && !showDone && trailingIcon}
     </PressableScale>
   );
 };

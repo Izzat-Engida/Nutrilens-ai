@@ -1,5 +1,5 @@
-import React from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronRight, LogOut, Target, UserRound, type LucideIcon } from 'lucide-react-native';
@@ -12,6 +12,7 @@ import { userInitials } from '@/store/utils/dates';
 import { formatWeight } from '@/store/utils/units';
 import { useWeightUnit } from '@/hooks/useWeightUnit';
 import Card from '@/components/ui/Card';
+import ConfirmSheet from '@/components/ConfirmSheet';
 import Reveal from '@/components/ui/Reveal';
 import PressableScale from '@/components/ui/PressableScale';
 import { GOALS, PageHeader, labelFor } from '@/components/profile/ProfileUi';
@@ -75,15 +76,8 @@ export default function Profile() {
   const goalsDetail = [goalLabel, target].filter(Boolean).join(', ') || 'Set your goal and activity';
 
   const signOutNow = useSignOut();
-  const signOut = () =>
-    Alert.alert('Log out?', 'You will need to sign in again to see your meals.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Log out',
-        style: 'destructive',
-        onPress: signOutNow,
-      },
-    ]);
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  const signOut = () => setConfirmingSignOut(true);
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
@@ -133,6 +127,18 @@ export default function Profile() {
           </Card>
         </Reveal>
       </ScrollView>
+      <ConfirmSheet
+        visible={confirmingSignOut}
+        title="Log out?"
+        message="You will need to sign in again to see your meals."
+        confirmLabel="Log out"
+        destructive
+        onConfirm={() => {
+          setConfirmingSignOut(false);
+          signOutNow();
+        }}
+        onCancel={() => setConfirmingSignOut(false)}
+      />
     </SafeAreaView>
   );
 }

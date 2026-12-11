@@ -49,11 +49,16 @@ const WeightTile = () => {
     change === null ? 'Log weekly to see a trend' : Math.abs(change) < 0.05 ? 'No change this week' : `${formatWeight(change, unit, { signed: true })} vs last week`
 
   return (
-    <Card
-      style={styles.card}
-      onPress={() => router.push('/pages/Insights')}
-      accessibilityLabel={`Weight ${current ? formatWeight(current, unit) : 'not logged'}. ${changeText}. Open progress`}
-    >
+    // The tile isn't a button itself: its summary opens progress and "Log weight"
+    // is a separate button beside it (a button inside a button breaks on web
+    // and for screen readers).
+    <Card style={styles.card}>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={`Weight ${current ? formatWeight(current, unit) : 'not logged'}. ${changeText}. Open progress`}
+        onPress={() => router.push('/pages/Insights')}
+        scaleTo={0.98}
+      >
       <Text style={styles.title}>Weight</Text>
       <Text style={styles.big}>{current ? formatWeight(current, unit, { withUnit: false }) : '–'}</Text>
       <Text style={styles.unit}>{unit}</Text>
@@ -67,6 +72,7 @@ const WeightTile = () => {
       <Text style={[styles.change, change !== null && styles.changeActive]} numberOfLines={2}>
         {changeText}
       </Text>
+      </PressableScale>
       <PressableScale accessibilityRole="button" accessibilityLabel="Log today's weight" onPress={() => setLogging(true)} style={styles.logButton}>
         <Text style={styles.logText}>Log weight</Text>
       </PressableScale>

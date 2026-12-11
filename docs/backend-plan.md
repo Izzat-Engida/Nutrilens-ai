@@ -172,6 +172,8 @@ Note: targets use the **current** profile for every past day, as the mock does. 
 | PATCH | `weight/:id/` | |
 | DELETE | `weight/:id/` | 204 |
 | GET | `progress/` | `WeightProgress` (current, start, lowest, highest, change, target, % to target, count, history). |
+| GET | `water/` | `?date=` (default today, the user's local day). `{ date, total_ml, goal_ml, glass_ml }`. Goal: 35 ml per kg of weight, rounded to whole 250 ml glasses, 1.5–4 L; 2 L without a weight. |
+| POST | `water/` | `{ amount_ml }` (whole ml, ±2,000, not 0): 250 adds a glass, −250 takes one back. Today's total stays between 0 and 10 L. 200 with the day. |
 
 ### recommendations (`/api/recommendations/`)
 
@@ -223,6 +225,7 @@ Each phase ends with passing tests and working Swagger docs.
    - App: `store/api/apiSlice.ts` calls the API (`EXPO_PUBLIC_API_URL`, defaults per platform) with `Authorization` and `X-Timezone`; on a 401 it refreshes once (one shared refresh: tokens are single use) and retries, signs out if the refresh is refused, and keeps the session when offline. `EXPO_PUBLIC_USE_MOCK=1` switches back to the on-device mock. Sign-out revokes the refresh token and clears the API cache. Scan photos upload as multipart (`expo-file-system` `File` on native, Blob on web). `isoDate()` and the logging streak use local days. The session persists on web (localStorage). New `/reset-password` screen.
    - Not yet checked on a real device: the native photo upload (web build and API verified).
 7b. ✅ **Real food recognition, backend** (done 2026-12-11). Gemini recogniser (any cuisine), several foods per scan (`food_analysis_items`, replacing `food_predictions`), text descriptions with or without a photo, `reanalyze/` with a hint, AI nutrition for foods not in the table. 7c. ✅ **New scan flow in the app** (done 2026-12-11). Camera (Gallery, shutter, Describe), a describe-it screen, a check screen with several foods, an "AI estimate" badge (soft teal) and "Not right? Add a hint", a hint sheet that analyses again, a no-food-found screen with a retry or manual entry, and a "busy, try again" snackbar. The meal is logged with the server's nutrition from `confirm/`. The mock backend matches. The backend's old one-food fields are removed.
+7d. ✅ **No popups, and water** (done 2026-12-11). The app shows no toasts or system dialogs: saving turns the button into "✓ Saved", errors appear in place, and confirmations (log out, delete meal, discard scan) are in-app sheets. Water tracking: `water_days` (one running total per user per local day), the two `water/` routes, and a water row in Home's Log a meal card (+ a glass, − to take one back).
 8. **Production readiness.** Postgres baseline migration (`DB_TYPE=postgres`), Dockerfile + `docker-compose.yml` (api + postgres), CI running lint, unit and e2e tests against Postgres, structured logging, real mail provider, image storage. Hosting choice decided then.
 
 Later, separate from this plan: LLM insights, Google sign-in, barcode lookup.

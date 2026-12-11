@@ -14,7 +14,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query';
-import type { DailyNutrition, FoodAnalysis, FoodAnalysisItem, Meal, MealItem, Recommendation, WeightEntry } from '../types';
+import type { DailyNutrition, FoodAnalysis, FoodAnalysisItem, Meal, MealItem, Recommendation, WaterDay, WeightEntry } from '../types';
 import type { ProfileData } from '../onboarding/profileApi';
 import { FOODS, findFood, humanizeFoodLabel, nutritionForPortion, type FoodEntry } from '../utils/foodNutrition';
 import { dailyTargetsFor } from '../utils/dailyTargets';
@@ -34,6 +34,8 @@ type MockDb = {
   weights: Record<number, WeightEntry[]>;
   recommendations: Record<number, Recommendation[]>;
   analyses: Record<number, FoodAnalysis[]>;
+  /** Water per user per local day (ml). Missing in mock data saved before water existed. */
+  water?: Record<number, Record<string, number>>;
 };
 
 type Result = { data: unknown } | { error: FetchBaseQueryError };
@@ -568,6 +570,22 @@ const route = (db: MockDb, req: Request): { result: Result; changed: boolean } =
     if (method === 'DELETE') {
       db.weights[userId] = weights.filter((w) => w.id !== entry.id);
       return write(ok(null));
+    }
+  }
+  if (path === '/api/tracking/water/') {
+    const days = ((db.water ??= {})[userId] ??= {});
+    const today = dayOf(now());
+    const weightKg = num(db.profiles[userId]?.weight_kg);
+    const goal = weightKg > 0 ? Math.min(4000, Math.max(1500, Math.round((weightKg * 35) / 250) * 250)) : 2000;
+    const dto = (date: string): WaterDay => ({ date, total_ml: days[date] ?? 0, goal_ml: goal, glass_ml: 250 });
+    if (method === 'GET') return read(ok(dto(params.date ?? today)));
+    if (method === 'POST') {
+      const amount = Number(body?.amount_ml);
+      if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 2000) {
+        return read(fail(400, { amount_ml: ['Enter the amount in whole millilitres.'] }));
+      }
+      days[today] = Math.min(10000, Math.max(0, (days[today] ?? 0) + amount));
+      return write(ok(dto(today)));
     }
   }
   if (method === 'GET' && path === '/api/tracking/progress/') {

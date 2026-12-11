@@ -105,3 +105,13 @@ export interface FoodAnalysis {
   nutrition: ScanNutrition | null;
   created_at: string;
 }
+
+/** Water drunk on one local day (`GET /api/tracking/water/`). */
+export interface WaterDay {
+  date: string;
+  total_ml: number;
+  /** About 35 ml per kg of body weight; 2,000 until there's a weight. */
+  goal_ml: number;
+  /** What one tap adds. */
+  glass_ml: number;
+}

@@ -6,6 +6,8 @@ import { RefreshCcw, Search, X } from "lucide-react-native";
 import Button from "@/components/ui/Button";
 import PressableScale from "@/components/ui/PressableScale";
 import TextField from "@/components/ui/TextField";
+import InlineMessage from "@/components/ui/InlineMessage";
+import type { ScanNotice } from "@/types/scan";
 import { MAX_DESCRIPTION } from "@/components/ScanDescribeView";
 import { fonts, radius, spacing, useTheme, useThemedStyles, type ThemeColors } from "@/theme";
 
@@ -18,12 +20,14 @@ type ScanNotFoundViewProps = {
   onRetake: () => void;
   onRetry: (hint: string) => void;
   onAddManually: () => void;
+  /** Busy or offline after "Try again with my note". */
+  notice?: ScanNotice | null;
 };
 
 const PHOTO_HEIGHT = 200;
 
 /** No food found: say what it was and try again, or add the foods by hand. Never a dead end. */
-const ScanNotFoundView = ({ imageUri, hasImage, onDiscard, onRetake, onRetry, onAddManually }: ScanNotFoundViewProps) => {
+const ScanNotFoundView = ({ imageUri, hasImage, onDiscard, onRetake, onRetry, onAddManually, notice }: ScanNotFoundViewProps) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -59,6 +63,7 @@ const ScanNotFoundView = ({ imageUri, hasImage, onDiscard, onRetake, onRetry, on
             multiline
             maxLength={MAX_DESCRIPTION}
           />
+          <InlineMessage message={notice?.message} actionLabel={notice?.actionLabel} onAction={notice?.onAction} />
           <View style={styles.actions}>
             <Button label="Try again with my note" size="lg" disabled={!trimmed} onPress={() => onRetry(trimmed)} />
             <Button label="Add foods myself" variant="outlined" size="lg" onPress={onAddManually} />

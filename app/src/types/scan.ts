@@ -38,3 +38,6 @@ export const mealTypeForNow = (date: Date = new Date()): MealType => {
   if (hour >= 16 && hour < 22) return "dinner";
   return "snack";
 };
+
+/** A message shown on the scan screen itself (never a popup), with an optional follow-up. */
+export type ScanNotice = { message: string; actionLabel?: string; onAction?: () => void };

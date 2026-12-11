@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ImageIcon, MessageSquareText, X, Zap, ZapOff } from "lucide-react-native";
 import Button from "@/components/ui/Button";
 import PressableScale from "@/components/ui/PressableScale";
+import InlineMessage from "@/components/ui/InlineMessage";
+import type { ScanNotice } from "@/types/scan";
 import { fonts, spacing, useTheme, useThemedStyles, type ThemeColors } from "@/theme";
 
 type ScanCameraViewProps = {
@@ -17,10 +19,12 @@ type ScanCameraViewProps = {
   onPickFromGallery: () => void;
   /** Describe the meal in words instead of taking a photo. */
   onDescribe: () => void;
+  /** Busy or offline after a photo: shown in place of the framing hint. */
+  notice?: ScanNotice | null;
 };
 
 /** Step 1 of a scan: live camera with close, flash, gallery, shutter, and describing the meal in words. */
-const ScanCameraView = ({ active, flashEnabled, onToggleFlash, onClose, onCapturePhoto, onPickFromGallery, onDescribe }: ScanCameraViewProps) => {
+const ScanCameraView = ({ active, flashEnabled, onToggleFlash, onClose, onCapturePhoto, onPickFromGallery, onDescribe, notice }: ScanCameraViewProps) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -92,9 +96,15 @@ const ScanCameraView = ({ active, flashEnabled, onToggleFlash, onClose, onCaptur
         <View style={[styles.corner, styles.cornerBottomRight]} />
       </View>
 
-      <View pointerEvents="none" style={styles.hintWrap}>
-        <Text style={styles.hint}>Fit the whole plate in the frame</Text>
-      </View>
+      {notice ? (
+        <View style={[styles.hintWrap, styles.noticeWrap]}>
+          <InlineMessage message={notice.message} actionLabel={notice.actionLabel} onAction={notice.onAction} />
+        </View>
+      ) : (
+        <View pointerEvents="none" style={styles.hintWrap}>
+          <Text style={styles.hint}>Fit the whole plate in the frame</Text>
+        </View>
+      )}
 
       <View style={[styles.dock, { bottom: insets.bottom + spacing.xxxl }]}>
         <PressableScale accessibilityRole="button" accessibilityLabel="Choose a photo from your gallery" onPress={onPickFromGallery} style={styles.sideAction}>
@@ -161,6 +171,7 @@ const createStyles = (colors: ThemeColors) =>
     cornerBottomLeft: { borderBottomLeftRadius: 20, borderBottomWidth: 3, borderLeftWidth: 3, bottom: 0, left: 0 },
     cornerBottomRight: { borderBottomRightRadius: 20, borderBottomWidth: 3, borderRightWidth: 3, bottom: 0, right: 0 },
     hintWrap: { alignItems: "center", left: 0, position: "absolute", right: 0, top: "65%" },
+    noticeWrap: { alignItems: "stretch", paddingHorizontal: spacing.lg },
     hint: {
       backgroundColor: colors.scrim,
       borderRadius: 16,

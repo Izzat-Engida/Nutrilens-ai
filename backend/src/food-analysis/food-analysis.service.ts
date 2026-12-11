@@ -273,6 +273,13 @@ export class FoodAnalysisService {
         {
           userId,
           error: error instanceof Error ? error.message : String(error),
+          // The provider's answer behind "busy": 429 quota, 503 overloaded, 504 too slow.
+          ...(busy && error.cause instanceof Error
+            ? {
+                status: (error.cause as { status?: unknown }).status,
+                reason: error.cause.message.slice(0, 200),
+              }
+            : {}),
         },
       );
       return {

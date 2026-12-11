@@ -99,6 +99,7 @@ export const apiSlice = createApi({
     'Tracking',
     'Recommendations',
     'FoodAnalysis',
+    'Water',
   ],
   endpoints: () => ({}),
 });

@@ -5,6 +5,7 @@ import { MealsAndItems1796899404148 } from './1796899404148-MealsAndItems.js';
 import { FoodsScansTips1796900342216 } from './1796900342216-FoodsScansTips.js';
 import { SeedFoods1796900343216 } from './1796900343216-SeedFoods.js';
 import { ScanItems1797008138691 } from './1797008138691-ScanItems.js';
+import { WaterDays1797013403428 } from './1797013403428-WaterDays.js';
 
 /**
  * SQLite migrations, oldest first. After `npm run migration:generate`, import
@@ -17,4 +18,5 @@ export const sqliteMigrations: (new () => MigrationInterface)[] = [
   FoodsScansTips1796900342216,
   SeedFoods1796900343216,
   ScanItems1797008138691,
+  WaterDays1797013403428,
 ];

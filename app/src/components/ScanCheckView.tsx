@@ -4,7 +4,8 @@ import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronRight, MessageSquareText, Minus, Plus, RefreshCcw, X } from "lucide-react-native";
 import PressableScale from "@/components/ui/PressableScale";
-import { mealTypes, type DetectedFood, type MealType } from "@/types/scan";
+import InlineMessage from "@/components/ui/InlineMessage";
+import { mealTypes, type DetectedFood, type MealType, type ScanNotice } from "@/types/scan";
 import { elevation, fonts, radius, spacing, useTheme, useThemedStyles, type ThemeColors } from "@/theme";
 
 type Totals = { calories: number; protein: number; carbs: number; fat: number };
@@ -32,6 +33,8 @@ type ScanCheckViewProps = {
   onAddFood: () => void;
   onSelectMealType: (mealType: MealType) => void;
   onSave: () => void;
+  /** A problem saving or re-analysing, shown just above the Save button. */
+  notice?: ScanNotice | null;
 };
 
 const PHOTO_HEIGHT = 220;
@@ -147,6 +150,7 @@ const ScanCheckView = ({
   onAddFood,
   onSelectMealType,
   onSave,
+  notice,
 }: ScanCheckViewProps) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -235,6 +239,8 @@ const ScanCheckView = ({
       </View>
 
       <View style={[styles.saveBar, { paddingBottom: insets.bottom + spacing.lg }]}>
+        <InlineMessage message={notice?.message} actionLabel={notice?.actionLabel} onAction={notice?.onAction} />
+        <View style={styles.saveRow}>
         <View style={styles.totals} accessible accessibilityLabel={`${totals.calories} calories. Protein ${totals.protein} grams, carbs ${totals.carbs} grams, fat ${totals.fat} grams`}>
           <Text style={styles.totalKcal}>{totals.calories} kcal</Text>
           <Text style={styles.totalMacros} numberOfLines={1}>
@@ -250,6 +256,7 @@ const ScanCheckView = ({
         >
           {isSaving ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.saveText}>Save to {mealLabel}</Text>}
         </PressableScale>
+        </View>
       </View>
     </View>
   );
@@ -358,14 +365,13 @@ const createStyles = (colors: ThemeColors) =>
     pillText: { color: colors.onCamera, fontFamily: fonts.medium, fontSize: 15 },
     onAurora: { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
     pillTextOnAurora: { color: colors.onSurface },
+    saveRow: { alignItems: "center", flexDirection: "row", gap: spacing.lg },
     saveBar: {
-      alignItems: "center",
       backgroundColor: colors.navBar,
       borderTopColor: colors.navBorder,
       borderTopWidth: 1,
       bottom: 0,
-      flexDirection: "row",
-      gap: spacing.lg,
+      gap: spacing.md,
       left: 0,
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.md,

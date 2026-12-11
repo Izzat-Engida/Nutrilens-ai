@@ -1,5 +1,5 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Minus, Plus, Trash2 } from 'lucide-react-native';
@@ -9,7 +9,9 @@ import { minPortion, portionStep, toEditable, toPayloadItem, withQuantity, type 
 import { mealTypes, type MealType } from '@/types/scan';
 import MealTypeSelector from '@/components/MealTypeSelector';
 import FoodPicker from '@/components/FoodPicker';
-import Snackbar from '@/components/Snackbar';
+import ConfirmSheet from '@/components/ConfirmSheet';
+import InlineMessage from '@/components/ui/InlineMessage';
+import { useFlash } from '@/hooks/useFlash';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import PressableScale from '@/components/ui/PressableScale';
@@ -79,8 +81,9 @@ export default function MealDetail() {
   // null = untouched: show the saved meal. Edits start from a copy of it.
   const [draft, setDraft] = useState<{ mealType: MealType; items: EditableItem[] } | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [snack, setSnack] = useState<string | null>(null);
-  const dismissSnack = useCallback(() => setSnack(null), []);
+  const [message, setMessage] = useState<string | null>(null);
+  const [justSaved, flashSaved] = useFlash();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const saved = useMemo(
     () => (meal ? { mealType: meal.meal_type as MealType, items: meal.items.map((item, index) => toEditable(item, `${item.id ?? index}`)) } : null),
@@ -117,6 +120,7 @@ export default function MealDetail() {
 
   const save = async () => {
     if (!meal || !current || current.items.length === 0) return;
+    setMessage(null);
     try {
       await updateMeal({
         id: meal.id,
@@ -126,25 +130,25 @@ export default function MealDetail() {
         items: current.items.map(toPayloadItem),
       }).unwrap();
       setDraft(null);
-      setSnack('Meal updated.');
+      flashSaved();
     } catch {
-      setSnack("Couldn't save your changes. Check your connection and try again.");
+      setMessage("Couldn't save your changes. Check your connection and try again.");
     }
   };
 
-  const remove = () =>
-    Alert.alert('Delete this meal?', 'It will be removed from your log and your totals.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () =>
-          void deleteMeal(mealId)
-            .unwrap()
-            .then(() => router.back())
-            .catch(() => setSnack("Couldn't delete this meal. Try again.")),
-      },
-    ]);
+  const remove = () => {
+    setMessage(null);
+    void deleteMeal(mealId)
+      .unwrap()
+      .then(() => {
+        setConfirmingDelete(false);
+        router.back();
+      })
+      .catch(() => {
+        setConfirmingDelete(false);
+        setMessage("Couldn't delete this meal. Try again.");
+      });
+  };
 
   const label = mealTypes.find((type) => type.value === current?.mealType)?.label ?? 'Meal';
 
@@ -189,22 +193,34 @@ export default function MealDetail() {
             </Card>
 
             <View style={styles.actions}>
+              <InlineMessage message={message} />
               <Button
                 label="Save changes"
                 loadingLabel="Saving…"
                 loading={saving}
+                done={justSaved}
+                doneLabel="Saved"
                 disabled={!changed || current.items.length === 0}
                 onPress={() => void save()}
                 size="lg"
               />
               {changed && <Button label="Discard changes" variant="text" onPress={() => setDraft(null)} />}
-              <Button label="Delete meal" variant="danger" loading={deleting} onPress={remove} />
+              <Button label="Delete meal" variant="danger" onPress={() => setConfirmingDelete(true)} />
             </View>
           </>
         )}
       </ScrollView>
       <FoodPicker visible={pickerOpen} title="Add a food" onClose={() => setPickerOpen(false)} onPick={addFood} />
-      <Snackbar message={snack} onDismiss={dismissSnack} bottomOffset={navInset - spacing.xxl} />
+      <ConfirmSheet
+        visible={confirmingDelete}
+        title="Delete this meal?"
+        message="It will be removed from your log and your totals."
+        confirmLabel="Delete"
+        destructive
+        loading={deleting}
+        onConfirm={remove}
+        onCancel={() => setConfirmingDelete(false)}
+      />
     </SafeAreaView>
   );
 }

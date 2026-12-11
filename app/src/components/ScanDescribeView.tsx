@@ -5,6 +5,8 @@ import { ArrowLeft } from "lucide-react-native";
 import Button from "@/components/ui/Button";
 import PressableScale from "@/components/ui/PressableScale";
 import TextField from "@/components/ui/TextField";
+import InlineMessage from "@/components/ui/InlineMessage";
+import type { ScanNotice } from "@/types/scan";
 import { fonts, radius, spacing, useTheme, useThemedStyles, type ThemeColors } from "@/theme";
 
 export const MAX_DESCRIPTION = 500;
@@ -15,10 +17,12 @@ type ScanDescribeViewProps = {
   initialText?: string;
   onBack: () => void;
   onSubmit: (description: string) => void;
+  /** Busy or offline: shown just above the button, with "Try again". */
+  notice?: ScanNotice | null;
 };
 
 /** Log a meal from words alone: what was eaten and roughly how much. */
-const ScanDescribeView = ({ initialText = "", onBack, onSubmit }: ScanDescribeViewProps) => {
+const ScanDescribeView = ({ initialText = "", onBack, onSubmit, notice }: ScanDescribeViewProps) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -79,6 +83,7 @@ const ScanDescribeView = ({ initialText = "", onBack, onSubmit }: ScanDescribeVi
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }]}>
+        <InlineMessage message={notice?.message} actionLabel={notice?.actionLabel} onAction={notice?.onAction} />
         <Button label="Estimate nutrition" size="lg" disabled={!trimmed} onPress={() => onSubmit(trimmed)} />
       </View>
     </KeyboardAvoidingView>
@@ -125,5 +130,5 @@ const createStyles = (colors: ThemeColors) =>
     },
     chipPressed: { backgroundColor: colors.surfaceVariant },
     chipText: { color: colors.onSurface, fontFamily: fonts.medium, fontSize: 14 },
-    footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
+    footer: { gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   });

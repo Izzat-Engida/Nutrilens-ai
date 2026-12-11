@@ -1,5 +1,5 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useIsFocused, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as ImagePicker from 'expo-image-picker';
@@ -9,7 +9,7 @@ import ScanCheckView from '@/components/ScanCheckView';
 import ScanDescribeView from '@/components/ScanDescribeView';
 import ScanHintSheet from '@/components/ScanHintSheet';
 import ScanNotFoundView from '@/components/ScanNotFoundView';
-import Snackbar from '@/components/Snackbar';
+import ConfirmSheet from '@/components/ConfirmSheet';
 import FoodPicker from '@/components/FoodPicker';
 import {
   useAnalyzeFoodMutation,
@@ -18,11 +18,10 @@ import {
 } from '@/store/analysis/foodAnalysisApi';
 import { useCreateMealMutation } from '@/store/meals/mealsApi';
 import type { FoodAnalysis, FoodAnalysisItem } from '@/store/types';
-import { mealTypeForNow, mealTypes, type DetectedFood, type MealType, type ScanStep } from '@/types/scan';
+import { mealTypeForNow, type DetectedFood, type MealType, type ScanNotice, type ScanStep } from '@/types/scan';
 import { GENERIC_FOOD, findFood, humanizeFoodLabel, nutritionForPortion } from '@/store/utils/foodNutrition';
 import { useThemedStyles, type ThemeColors } from '@/theme';
 
-const SNACKBAR_OFFSET = 24;
 const MAX_ALTERNATIVES = 2;
 const PORTION_STEP_GRAMS = 25;
 const MIN_PORTION_GRAMS = 10;
@@ -30,7 +29,6 @@ const MIN_PORTION_GRAMS = 10;
 const BUSY_MESSAGE = 'Lots of scans right now. Try again in a minute.';
 
 type AnalyzingMode = 'photo' | 'description' | 'retry';
-type Snack = { message: string; tone: 'default' | 'error'; action?: { label: string; run: () => void } };
 
 /** A food from the user's own pick (swap or add): nutrition from the app's food table. */
 const buildFood = ({
@@ -120,7 +118,8 @@ const ScanScreen = () => {
   const [mealType, setMealType] = useState<MealType>(mealTypeForNow());
   const [picker, setPicker] = useState<{ mode: 'swap'; id: string } | { mode: 'add' } | null>(null);
   const [hintOpen, setHintOpen] = useState(false);
-  const [snack, setSnack] = useState<Snack | null>(null);
+  const [notice, setNotice] = useState<ScanNotice | null>(null);
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   // Bumped on cancel/reset so a late result for an abandoned request is ignored.
   const runRef = useRef(0);
   // Where Cancel (or a busy / failed request) goes back to.
@@ -145,10 +144,10 @@ const ScanScreen = () => {
     return { calories: Math.round(sum.calories), protein: round1(sum.protein), carbs: round1(sum.carbs), fat: round1(sum.fat) };
   }, [foods]);
 
-  const dismissSnack = useCallback(() => setSnack(null), []);
 
   const resetScan = () => {
     runRef.current += 1;
+    setNotice(null);
     setStep('camera');
     setPhotoUri(undefined);
     setDescribeText('');
@@ -166,11 +165,7 @@ const ScanScreen = () => {
     else router.navigate('/pages/Home');
   };
 
-  const discardScan = () =>
-    Alert.alert('Discard this scan?', 'The foods and portions you checked will be lost.', [
-      { text: 'Keep checking', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: closeScanner },
-    ]);
+  const discardScan = () => setConfirmingDiscard(true);
 
   /** What came back: the foods to check, nothing found, or busy / broken (back where we were, with a retry). */
   const showResult = (result: FoodAnalysis, retry: () => void) => {
@@ -183,10 +178,10 @@ const ScanScreen = () => {
     }
     if (result.failure_reason === 'busy' || result.failure_reason === 'error') {
       setStep(returnStepRef.current);
-      setSnack({
+      setNotice({
         message: result.failure_reason === 'busy' ? BUSY_MESSAGE : "Couldn't analyze this meal. Try again, or add the foods yourself.",
-        tone: 'error',
-        action: { label: 'Try again', run: retry },
+        actionLabel: 'Try again',
+        onAction: retry,
       });
       return;
     }
@@ -198,7 +193,7 @@ const ScanScreen = () => {
     returnStepRef.current = returnTo;
     setAnalyzingMode(mode);
     setHintOpen(false);
-    setSnack(null);
+    setNotice(null);
     setStep('analyzing');
     void request()
       .then((result) => {
@@ -208,14 +203,14 @@ const ScanScreen = () => {
         if (token !== runRef.current) return;
         setStep(returnTo);
         const busy = (error as { status?: unknown } | undefined)?.status === 429;
-        setSnack({
+        setNotice({
           message: busy
             ? BUSY_MESSAGE
             : mode === 'photo'
               ? "Couldn't read that photo. Check your connection and try again."
               : "Couldn't reach NutriLens. Check your connection and try again.",
-          tone: 'error',
-          action: { label: 'Try again', run: retry },
+          actionLabel: 'Try again',
+          onAction: retry,
         });
       });
   };
@@ -291,13 +286,14 @@ const ScanScreen = () => {
   const saveMeal = async () => {
     if (!analysis || foods.length === 0 || isSaving) return;
     let saved: FoodAnalysis;
+    setNotice(null);
     try {
       saved = await confirmFoodAnalysis({
         id: analysis.id,
         items: foods.map((food) => ({ name: food.name, grams: food.grams })),
       }).unwrap();
     } catch (error) {
-      setSnack({ message: fieldMessage(error) ?? "Couldn't save this meal. Your changes are kept, so try again.", tone: 'error' });
+      setNotice({ message: fieldMessage(error) ?? "Couldn't save this meal. Your changes are kept, so try again." });
       return;
     }
     try {
@@ -315,16 +311,12 @@ const ScanScreen = () => {
           fat: item.nutrition.fat,
         })),
       }).unwrap();
-      const label = mealTypes.find((type) => type.value === mealType)?.label ?? 'Meal';
-      const savedCalories = Math.round(saved.items.reduce((sum, item) => sum + item.nutrition.calories, 0));
+      // Show the meal where it now lives, instead of a "saved" popup.
       resetScan();
-      setSnack({
-        message: `${label} saved · ${savedCalories} kcal`,
-        tone: 'default',
-        action: { label: 'View', run: () => router.push('/pages/Meals') },
-      });
+      setFlashEnabled(false);
+      router.replace('/pages/Meals');
     } catch {
-      setSnack({ message: "Couldn't save this meal. Your changes are kept, so try again.", tone: 'error' });
+      setNotice({ message: "Couldn't save this meal. Your changes are kept, so try again." });
     }
   };
 
@@ -343,9 +335,10 @@ const ScanScreen = () => {
           onCapturePhoto={analyzePhoto}
           onPickFromGallery={() => void pickFromGallery()}
           onDescribe={() => {
-            setSnack(null);
+            setNotice(null);
             setStep('describe');
           }}
+          notice={notice}
         />
       )}
 
@@ -353,10 +346,11 @@ const ScanScreen = () => {
         <ScanDescribeView
           initialText={describeText}
           onBack={() => {
-            setSnack(null);
+            setNotice(null);
             setStep('camera');
           }}
           onSubmit={analyzeDescription}
+          notice={notice}
         />
       )}
 
@@ -391,6 +385,7 @@ const ScanScreen = () => {
           onAddFood={() => setPicker({ mode: 'add' })}
           onSelectMealType={setMealType}
           onSave={() => void saveMeal()}
+          notice={notice}
         />
       )}
 
@@ -402,6 +397,7 @@ const ScanScreen = () => {
           onRetake={startOver}
           onRetry={(hint) => analyzeAgain(analysis.id, hint, 'notFound')}
           onAddManually={addManually}
+          notice={notice}
         />
       )}
 
@@ -420,14 +416,18 @@ const ScanScreen = () => {
         onClose={() => setPicker(null)}
         onPick={handlePick}
       />
-      <Snackbar
-        message={snack?.message ?? null}
-        tone={snack?.tone}
-        actionLabel={snack?.action?.label}
-        onAction={snack?.action?.run}
-        onDismiss={dismissSnack}
-        durationMs={snack?.action?.label === 'Try again' ? 8000 : undefined}
-        bottomOffset={step === 'check' ? SNACKBAR_OFFSET + 96 : SNACKBAR_OFFSET + 120}
+      <ConfirmSheet
+        visible={confirmingDiscard}
+        title="Discard this scan?"
+        message="The foods and portions you checked will be lost."
+        confirmLabel="Discard"
+        cancelLabel="Keep checking"
+        destructive
+        onConfirm={() => {
+          setConfirmingDiscard(false);
+          closeScanner();
+        }}
+        onCancel={() => setConfirmingDiscard(false)}
       />
     </View>
   );

@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RefreshCw } from 'lucide-react-native';
@@ -22,7 +22,7 @@ import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Reveal from '@/components/ui/Reveal';
 import PressableScale from '@/components/ui/PressableScale';
-import Snackbar from '@/components/Snackbar';
+import InlineMessage from '@/components/ui/InlineMessage';
 import { useFloatingNavInset } from '@/components/FloatingTabBar';
 import { fonts, radius, spacing, useTheme, useThemedStyles, type ThemeColors } from '@/theme';
 
@@ -67,8 +67,7 @@ export default function Insights() {
   const [generate, { isLoading: generating }] = useGenerateRecommendationsMutation();
   const [markRead] = useMarkRecommendationReadMutation();
   const [refreshing, setRefreshing] = useState(false);
-  const [snack, setSnack] = useState<string | null>(null);
-  const dismissSnack = useCallback(() => setSnack(null), []);
+  const [tipsError, setTipsError] = useState<string | null>(null);
 
   const days = history.data ?? [];
   const logged = days.filter((day) => toNumber(day.calories_consumed) > 0);
@@ -86,10 +85,11 @@ export default function Insights() {
   };
 
   const getNewTips = async () => {
+    setTipsError(null);
     try {
       await generate().unwrap();
     } catch (error) {
-      setSnack(describeApiError(error, "Couldn't get new tips. Try again in a moment."));
+      setTipsError(describeApiError(error, "Couldn't get new tips. Try again in a moment."));
     }
   };
 
@@ -177,6 +177,8 @@ export default function Insights() {
           </View>
         </Reveal>
 
+        <InlineMessage message={tipsError} />
+
         {recommendations.isLoading && <ActivityIndicator color={colors.primary} style={styles.loading} />}
 
         {!recommendations.isLoading && tips.length === 0 && (
@@ -208,7 +210,6 @@ export default function Insights() {
           </Reveal>
         ))}
       </ScrollView>
-      <Snackbar message={snack} tone="error" onDismiss={dismissSnack} />
     </SafeAreaView>
   );
 }
