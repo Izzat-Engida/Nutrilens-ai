@@ -64,7 +64,6 @@ export default function ScanDetail() {
           fat: item.nutrition.fat,
         })),
       }).unwrap();
-      // Show the meal where it now lives, instead of a "logged" popup.
       router.navigate('/pages/Meals');
     } catch {
       setMessage("Couldn't log this meal. Check your connection and try again.");
