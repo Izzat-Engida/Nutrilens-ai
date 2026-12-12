@@ -668,6 +668,29 @@ const route = (db: MockDb, req: Request): { result: Result; changed: boolean } =
       failure_reason: items.length ? null : 'unrecognized',
       has_image: isForm,
       description,
+      barcode: null,
+      items,
+      nutrition: null,
+      created_at: now(),
+    });
+    analyses.push(analysis);
+    return write(ok(analysis));
+  }
+  if (method === 'POST' && path === '/api/food-analysis/barcode/') {
+    const barcode = String(body?.barcode ?? '').replace(/\s+/g, '');
+    if (!/^(\d{8}|\d{12,14})$/.test(barcode)) return read(fail(400, { barcode: ['That barcode can’t be read. Try again, or describe the food.'] }));
+    // No product database offline: barcodes ending in an even digit are a made-up snack bar, the rest unknown.
+    const known = Number(barcode.at(-1)) % 2 === 0;
+    const items: FoodAnalysisItem[] = known
+      ? [{ name: 'Oat snack bar', confidence: 1, grams: 40, nutrition: { calories: 172, protein: 3.6, carbohydrates: 24.8, fat: 6.4 }, nutrition_source: 'barcode', alternatives: [] }]
+      : [];
+    const analysis = withTotals({
+      id: db.nextId++,
+      status: known ? 'completed' : 'failed',
+      failure_reason: known ? null : 'unrecognized',
+      has_image: false,
+      description: null,
+      barcode,
       items,
       nutrition: null,
       created_at: now(),
@@ -701,7 +724,7 @@ const route = (db: MockDb, req: Request): { result: Result; changed: boolean } =
     for (const { name, grams } of wanted) {
       const recognized = found.items.find((item) => item.name.toLowerCase() === String(name).toLowerCase());
       const food = findFood(String(name));
-      if (food) {
+      if (food && recognized?.nutrition_source !== 'barcode') {
         items.push({ ...tableItem(food, recognized?.confidence ?? null, num(grams)), name: String(name), alternatives: recognized?.alternatives ?? [] });
       } else if (recognized) {
         const factor = num(grams) / recognized.grams;

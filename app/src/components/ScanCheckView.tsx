@@ -103,6 +103,7 @@ const FoodRow = ({
       {food.source === "ai" && (
         <Text style={styles.aiNote}>{`Not in our food list: estimated from ${hasImage ? "the photo" : "your description"}.`}</Text>
       )}
+      {food.source === "label" && <Text style={styles.note}>Nutrition from the product’s label, for the amount shown.</Text>}
       {food.source === "generic" && <Text style={styles.note}>Rough average: we don’t have data for this food yet.</Text>}
 
       <View style={styles.swapRow}>

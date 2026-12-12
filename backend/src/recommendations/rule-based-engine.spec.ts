@@ -26,6 +26,7 @@ const snapshot = (over: Partial<TipSnapshot> = {}): TipSnapshot => ({
   weighIns: [],
   goal: 'lose_weight',
   targetWeightKg: 62,
+  recentFoods: [],
   ...over,
 });
 

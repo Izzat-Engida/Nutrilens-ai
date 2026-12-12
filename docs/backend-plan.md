@@ -161,7 +161,7 @@ Responses: `{ message, profile }`. Daily targets use a port of `app/src/store/ut
 | `summary/?date=` | Same as `daily/` for now (the app calls both). |
 | `history/?from=&to=` | One `DailyNutrition` per day, oldest first, default last 7 days, max 366 days. Done with one grouped query, not one query per day. |
 
-Note: targets use the **current** profile for every past day, as the mock does. Storing target snapshots per day is a later improvement.
+Targets per day: `daily_targets` stores the targets from a local day on, written whenever they change (profile saves, and weigh-ins that move the profile's weight). Each day uses the latest row on or before it; days before the first row use the earliest; a user with no rows uses the current profile. (The mock still uses the current profile for every day.)
 
 ### tracking (`/api/tracking/…`)
 
@@ -184,7 +184,7 @@ Note: targets use the **current** profile for every past day, as the mock does. 
 | POST | `generate/` | Replaces current tips with fresh ones. |
 | PATCH | `:id/read/` | `{ is_read }` |
 
-Built behind a `RecommendationEngine` interface. Version 1 is the rule-based logic from the mock (`generateTips`), improved with week-level patterns (meal split, logging streak, weight trend). An LLM-backed engine can replace it later without changing the API.
+Built behind a `RecommendationEngine` interface. `GeminiRecommendationEngine` (default when `GEMINI_API_KEY` is set; `TIPS_ENGINE=rules` turns it off) writes up to 4 tips from a summary of the user's data (today vs goals, 30-day meal split and most-logged foods, weigh-ins, goal), answering in a JSON schema with the app's tip types. Busy, slow (20 s) or invalid answers fall back to the rule-based engine (the mock's `generateTips` plus meal-pattern and weight-trend tips), so `generate/` always returns tips. The app waits 40 s.
 
 ### food-analysis (`/api/food-analysis/…`)
 
@@ -194,10 +194,11 @@ Built behind a `RecommendationEngine` interface. Version 1 is the rule-based log
 | POST | `:id/reanalyze/` | `{ description }`: the same scan again, with the stored photo plus the user's hint. 409 once confirmed. 10/min per user. |
 | GET | `history/` | Newest first. |
 | GET | `history/:id/` | |
+| POST | `barcode/` | `{ barcode }` (8 or 12–14 digits). Looks the product up in Open Food Facts (cached 30 days in `products`) and saves a scan with one item: a serving (100 g when the pack doesn't say), `nutrition_source: barcode`, the label's nutrition. Unknown → `failed` / `unrecognized`; Open Food Facts unreachable → `failed` / `busy`. Counts towards the 10/min scan limit. |
 | GET | `:id/image/` | The scan's photo (owner only; 404 without one), for the app's scan history. |
 | POST | `:id/confirm/` | `{ items?: [{ name, grams }] }` → status `confirmed`. Table foods get the table's nutrition; recognised foods keep their estimate, scaled to the portion; any other food is a 400. No `items`: the recognised foods as they are. |
 
-`FoodAnalysis`: `id`, `status` (`completed` / `failed` / `confirmed`), `failure_reason` (`unrecognized` / `busy` / `error` / null), `has_image`, `description`, `items[]` (`name`, `confidence`, `grams`, `nutrition`, `nutrition_source`: `food_table` or `ai`, `alternatives`), `nutrition` (the items added up), `created_at`.
+`FoodAnalysis`: `id`, `status` (`completed` / `failed` / `confirmed`), `failure_reason` (`unrecognized` / `busy` / `error` / null), `has_image`, `description`, `barcode` (null unless a barcode scan), `items[]` (`name`, `confidence`, `grams`, `nutrition`, `nutrition_source`: `food_table`, `ai` or `barcode`, `alternatives`), `nutrition` (the items added up), `created_at`.
 
 Built behind a `FoodRecognizer` interface (photo and/or description in, foods with portion and nutrition out):
 
@@ -229,9 +230,10 @@ Each phase ends with passing tests and working Swagger docs.
 7b. ✅ **Real food recognition, backend** (done 2026-12-11). Gemini recogniser (any cuisine), several foods per scan (`food_analysis_items`, replacing `food_predictions`), text descriptions with or without a photo, `reanalyze/` with a hint, AI nutrition for foods not in the table. 7c. ✅ **New scan flow in the app** (done 2026-12-11). Camera (Gallery, shutter, Describe), a describe-it screen, a check screen with several foods, an "AI estimate" badge (soft teal) and "Not right? Add a hint", a hint sheet that analyses again, a no-food-found screen with a retry or manual entry, and a "busy, try again" snackbar. The meal is logged with the server's nutrition from `confirm/`. The mock backend matches. The backend's old one-food fields are removed.
 7d. ✅ **No popups, and water** (done 2026-12-11). The app shows no toasts or system dialogs: saving turns the button into "✓ Saved", errors appear in place, and confirmations (log out, delete meal, discard scan) are in-app sheets. Water tracking: `water_days` (one running total per user per local day), the two `water/` routes, and a water row in Home's Log a meal card (+ a glass, − to take one back).
 7e. ✅ **History and server foods** (done 2026-12-11). Water history (`water/history/`) shown on Insights; a water goal setting (`profile.water_goal_ml`, null = automatic) in Profile › Body and goals; Past scans (camera › History) with a scan's photo (`:id/image/`), "Log this meal again" for saved scans and "Check and save" / "Try again" reopening unsaved ones; the food picker searches `GET /api/foods/` (built-in list when offline).
+7f. ✅ **AI tips, barcodes, targets per day** (done 2026-12-12). Gemini tips engine with rule-based fallback; `POST food-analysis/barcode/` (Open Food Facts) and barcode detection in the scan camera, reusing the check screen; `daily_targets` history. Not yet checked on a device: barcode detection (needs a native build). Google sign-in was built and then removed at the user's request (2026-12-12).
 8. **Production readiness.** Postgres baseline migration (`DB_TYPE=postgres`), Dockerfile + `docker-compose.yml` (api + postgres), CI running lint, unit and e2e tests against Postgres, structured logging, real mail provider, image storage. Hosting choice decided then.
 
-Later, separate from this plan: LLM insights, Google sign-in, barcode lookup.
+Later, separate from this plan: Google sign-in (dropped for now, 2026-12-12).
 
 ## 7. Environment
 
@@ -258,3 +260,5 @@ APP_RESET_URL=nutrilens://reset-password   # phase 2
 - 2026-12-10: keep users signed in on web too (phase 7).
 - 2026-12-10: build phase by phase, using Nest building blocks (middleware, guards, DTOs, pipes, filters).
 - 2026-12-10: TypeORM instead of Prisma (see section 2).
+- 2026-12-12: no Google sign-in for now (user's call).
+- 2026-12-12: never run `migration:revert` on SQLite for a migration that rebuilds a table: unlike `migration:run`, revert keeps foreign keys on, so dropping the old table cascade-deletes every row that references it. Reverting the Google sign-in migration (which rebuilt `users`) emptied all user data in the dev database.

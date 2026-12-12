@@ -11,6 +11,8 @@ export interface TipSnapshot {
   weighIns: { date: string; weightKg: number }[];
   goal: string | null;
   targetWeightKg: number | null;
+  /** The foods logged most often in the last 30 days, most frequent first. */
+  recentFoods: string[];
 }
 
 export interface TipDraft {

@@ -7,6 +7,7 @@ import type { User } from '../users/user.entity.js';
 import type { CreateProfileDto, UpdateProfileDto } from './dto/profile.dto.js';
 import { Profile } from './profile.entity.js';
 import { toProfileColumns, toProfileDto } from './profile.mapper.js';
+import { recordTargets } from './target-history.js';
 
 const notFound = () => new NotFoundException('Profile not found.');
 
@@ -39,10 +40,12 @@ export class ProfileService {
     const today = this.today(user, clientTimeZone);
     const profile = await this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(Profile);
+      const before = await repo.findOneBy({ userId: user.id });
       await repo.upsert({ userId: user.id, ...toProfileColumns(body) }, [
         'userId',
       ]);
       await this.recordWeight(manager, user.id, body.weight_kg, today);
+      await recordTargets(manager, user.id, today, before);
       return repo.findOneByOrFail({ userId: user.id });
     });
     return { message: 'Profile saved', profile: toProfileDto(profile) };
@@ -69,6 +72,7 @@ export class ProfileService {
       ) {
         await this.recordWeight(manager, user.id, changes.weightKg, today);
       }
+      await recordTargets(manager, user.id, today, current);
       return repo.findOneByOrFail({ userId: user.id });
     });
     return { message: 'Profile saved', profile: toProfileDto(profile) };

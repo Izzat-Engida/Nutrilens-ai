@@ -1,6 +1,9 @@
 import { apiSlice } from '../api/apiSlice';
 import type { Recommendation } from '../types';
 
+/** Tips are written by AI on the server, which waits up to 20 s before using its rule-based tips. */
+const GENERATE_TIMEOUT_MS = 40_000;
+
 export const recommendationsApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getRecommendations: builder.query<Recommendation[], void>({
@@ -11,6 +14,7 @@ export const recommendationsApi = apiSlice.injectEndpoints({
       query: () => ({
         url: '/api/recommendations/generate/',
         method: 'POST',
+        timeout: GENERATE_TIMEOUT_MS,
       }),
       invalidatesTags: ['Recommendations'],
     }),

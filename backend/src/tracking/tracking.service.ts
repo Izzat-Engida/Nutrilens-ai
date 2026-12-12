@@ -4,6 +4,7 @@ import { DataSource, type EntityManager, Repository } from 'typeorm';
 import { isUniqueViolation } from '../common/database-errors.js';
 import { ValidationFailedException } from '../common/pipes/validation.pipe.js';
 import { Profile } from '../profile/profile.entity.js';
+import { recordTargets } from '../profile/target-history.js';
 import { Clock } from '../time/clock.js';
 import { TimeZoneService } from '../time/time-zone.service.js';
 import type { User } from '../users/user.entity.js';
@@ -65,7 +66,7 @@ export class TrackingService {
         },
         ['userId', 'date'],
       );
-      await this.syncProfileWeight(manager, user.id);
+      await this.syncProfileWeight(manager, user.id, today);
       return repo.findOneByOrFail({ userId: user.id, date });
     });
     return toWeightEntryDto(entry);
@@ -77,10 +78,8 @@ export class TrackingService {
     body: UpdateWeightEntryDto,
     clientTimeZone: string | null,
   ) {
-    if (
-      body.date !== undefined &&
-      body.date > this.today(user, clientTimeZone)
-    ) {
+    const today = this.today(user, clientTimeZone);
+    if (body.date !== undefined && body.date > today) {
       throw futureDay();
     }
     const changes: Partial<WeightEntry> = {};
@@ -93,7 +92,7 @@ export class TrackingService {
         if (Object.keys(changes).length > 0) {
           const result = await repo.update({ id, userId: user.id }, changes);
           if (!result.affected) throw notFound();
-          await this.syncProfileWeight(manager, user.id);
+          await this.syncProfileWeight(manager, user.id, today);
         }
         const found = await repo.findOneBy({ id, userId: user.id });
         if (!found) throw notFound();
@@ -112,13 +111,15 @@ export class TrackingService {
     }
   }
 
-  async remove(userId: number, id: number) {
+  async remove(user: User, id: number, clientTimeZone: string | null) {
+    const userId = user.id;
+    const today = this.today(user, clientTimeZone);
     await this.dataSource.transaction(async (manager) => {
       const result = await manager
         .getRepository(WeightEntry)
         .delete({ id, userId });
       if (!result.affected) throw notFound();
-      await this.syncProfileWeight(manager, userId);
+      await this.syncProfileWeight(manager, userId, today);
     });
   }
 
@@ -130,16 +131,23 @@ export class TrackingService {
     return toWeightProgress(entries, profile);
   }
 
-  /** Profile weight = newest weigh-in. Nothing to do without a profile or weigh-ins. */
-  private async syncProfileWeight(manager: EntityManager, userId: number) {
+  /**
+   * Profile weight = newest weigh-in, and the targets that follow from it
+   * apply from today. Nothing to do without a profile or weigh-ins.
+   */
+  private async syncProfileWeight(
+    manager: EntityManager,
+    userId: number,
+    today: string,
+  ) {
     const latest = await manager
       .getRepository(WeightEntry)
       .findOne({ where: { userId }, order: { date: 'DESC' } });
-    if (latest) {
-      await manager
-        .getRepository(Profile)
-        .update({ userId }, { weightKg: latest.weightKg });
-    }
+    const profiles = manager.getRepository(Profile);
+    const before = await profiles.findOneBy({ userId });
+    if (!latest || !before || before.weightKg === latest.weightKg) return;
+    await profiles.update({ userId }, { weightKg: latest.weightKg });
+    await recordTargets(manager, userId, today, before);
   }
 
   private today(user: User, clientTimeZone: string | null) {

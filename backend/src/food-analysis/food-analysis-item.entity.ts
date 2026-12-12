@@ -9,8 +9,8 @@ import {
 } from 'typeorm';
 import { FoodAnalysis } from './food-analysis.entity.js';
 
-/** Where an item's nutrition comes from: the food table, or the recogniser's estimate. */
-export type NutritionSource = 'food_table' | 'ai';
+/** Where an item's nutrition comes from: the food table, the recogniser's estimate, or a product's label. */
+export type NutritionSource = 'food_table' | 'ai' | 'barcode';
 
 /** One food in a scanned meal, with its portion and nutrition. */
 @Entity('food_analysis_items')

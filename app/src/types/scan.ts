@@ -1,8 +1,8 @@
 /** camera → (describe) → analyzing → check, or notFound when no food was found. */
 export type ScanStep = "camera" | "describe" | "analyzing" | "check" | "notFound";
 
-/** Where a food's nutrition comes from: the food table, the AI's estimate, or a rough average. */
-export type NutritionSource = "table" | "ai" | "generic";
+/** Where a food's nutrition comes from: the food table, the AI's estimate, a product's label, or a rough average. */
+export type NutritionSource = "table" | "ai" | "label" | "generic";
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
 
 export type DetectedFood = {

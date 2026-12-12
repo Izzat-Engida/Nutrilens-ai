@@ -107,7 +107,7 @@ export class RecommendationsService {
     const today = this.timeZones.today(timeZone);
     const monthAgo = addDays(today, -29);
 
-    const [daily, mealsToday, byType, loggedDays, weighIns, profile] =
+    const [daily, mealsToday, byType, loggedDays, weighIns, profile, foods] =
       await Promise.all([
         this.nutrition.daily(user, today, clientTimeZone),
         this.meals.countBy({ userId: user.id, localDate: today }),
@@ -137,6 +137,20 @@ export class RecommendationsService {
           order: { date: 'ASC' },
         }),
         this.profiles.findOneBy({ userId: user.id }),
+        this.items
+          .createQueryBuilder('item')
+          .innerJoin('item.meal', 'meal')
+          .select('item.food_name', 'name')
+          .addSelect('COUNT(*)', 'times')
+          .where('meal.user_id = :userId', { userId: user.id })
+          .andWhere('meal.local_date BETWEEN :from AND :to', {
+            from: monthAgo,
+            to: today,
+          })
+          .groupBy('item.food_name')
+          .orderBy('times', 'DESC')
+          .limit(10)
+          .getRawMany<{ name: string }>(),
       ]);
 
     return {
@@ -151,6 +165,7 @@ export class RecommendationsService {
       weighIns: weighIns.map((w) => ({ date: w.date, weightKg: w.weightKg })),
       goal: profile?.goal ?? null,
       targetWeightKg: profile?.targetWeightKg ?? null,
+      recentFoods: foods.map((row) => row.name),
     };
   }
 }

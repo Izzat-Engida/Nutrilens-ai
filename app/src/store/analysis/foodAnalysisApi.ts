@@ -33,6 +33,15 @@ export const foodAnalysisApi = apiSlice.injectEndpoints({
       },
       invalidatesTags: ['FoodAnalysis'],
     }),
+    /** A packaged product by its barcode: a scan with one item, a serving of it. */
+    scanBarcode: builder.mutation<FoodAnalysis, string>({
+      query: (barcode) => ({
+        url: '/api/food-analysis/barcode/',
+        method: 'POST',
+        body: { barcode },
+      }),
+      invalidatesTags: ['FoodAnalysis'],
+    }),
     /** The same scan again (same photo), with the user's hint. */
     reanalyzeFood: builder.mutation<FoodAnalysis, { id: number; description: string }>({
       query: ({ id, description }) => ({
@@ -66,6 +75,7 @@ export const foodAnalysisApi = apiSlice.injectEndpoints({
 export const {
   useAnalyzeFoodMutation,
   useReanalyzeFoodMutation,
+  useScanBarcodeMutation,
   useGetFoodAnalysisHistoryQuery,
   useGetFoodAnalysisQuery,
   useLazyGetFoodAnalysisQuery,

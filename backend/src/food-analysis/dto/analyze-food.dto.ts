@@ -1,5 +1,11 @@
 import { Transform } from 'class-transformer';
-import { IsString, Length, MaxLength, ValidateIf } from 'class-validator';
+import {
+  IsString,
+  Length,
+  Matches,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
 
 const trimOrDrop = ({ value }: { value: unknown }) => {
   if (typeof value !== 'string') return value;
@@ -30,4 +36,16 @@ export class ReanalyzeFoodDto {
     typeof value === 'string' ? value.trim() : value,
   )
   description: string;
+}
+
+/** `POST /api/food-analysis/barcode/`: a packaged product's barcode. */
+export class ScanBarcodeDto {
+  @Matches(/^(\d{8}|\d{12,14})$/, {
+    message: 'That barcode can’t be read. Try again, or describe the food.',
+  })
+  @IsString({ message: 'Scan a barcode.' })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.replace(/\s+/g, '') : value,
+  )
+  barcode: string;
 }

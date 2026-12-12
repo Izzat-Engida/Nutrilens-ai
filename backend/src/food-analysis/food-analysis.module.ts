@@ -1,10 +1,11 @@
-import { GoogleGenAI } from '@google/genai';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { createGeminiClient } from '../ai/gemini-client.js';
 import { type Env, foodRecognizerFor } from '../config/env.js';
 import { FoodsModule } from '../foods/foods.module.js';
 import { FoodsService } from '../foods/foods.service.js';
+import { ProductsModule } from '../products/products.module.js';
 import { StorageModule } from '../storage/storage.module.js';
 import { FoodAnalysisItem } from './food-analysis-item.entity.js';
 import { FoodAnalysisController } from './food-analysis.controller.js';
@@ -24,6 +25,7 @@ const GEMINI_TIMEOUT_MS = 45_000;
   imports: [
     TypeOrmModule.forFeature([FoodAnalysis, FoodAnalysisItem]),
     FoodsModule,
+    ProductsModule,
     StorageModule,
   ],
   controllers: [FoodAnalysisController],
@@ -40,17 +42,8 @@ const GEMINI_TIMEOUT_MS = 45_000;
         if (foodRecognizerFor(env) === 'stand-in' || !env.GEMINI_API_KEY) {
           return new StandInFoodRecognizer(foods);
         }
-        const client = new GoogleGenAI({
-          apiKey: env.GEMINI_API_KEY,
-          // One attempt: the SDK's own retries (5 by default) could keep a
-          // user waiting minutes. A busy answer lets them retry instead.
-          httpOptions: {
-            timeout: GEMINI_TIMEOUT_MS,
-            retryOptions: { attempts: 1 },
-          },
-        });
         return new GeminiFoodRecognizer(
-          client,
+          createGeminiClient(env.GEMINI_API_KEY, GEMINI_TIMEOUT_MS),
           config.get('GEMINI_MODEL', { infer: true }),
           foods,
         );

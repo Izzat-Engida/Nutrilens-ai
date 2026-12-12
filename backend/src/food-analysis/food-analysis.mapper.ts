@@ -14,7 +14,7 @@ export interface FoodAnalysisItemDto {
   confidence: number | null;
   grams: number;
   nutrition: Nutrition;
-  /** `food_table`: from the food table. `ai`: the recogniser's estimate. */
+  /** `food_table`: from the food table. `ai`: the recogniser's estimate. `barcode`: the product's label. */
   nutrition_source: NutritionSource;
   alternatives: string[];
 }
@@ -26,6 +26,8 @@ export interface FoodAnalysisDto {
   failure_reason: ScanFailure | null;
   has_image: boolean;
   description: string | null;
+  /** Set for a scanned packaged product. */
+  barcode: string | null;
   items: FoodAnalysisItemDto[];
   /** The whole meal: the items added up; null when there are none. */
   nutrition: Nutrition | null;
@@ -58,6 +60,7 @@ export const toFoodAnalysisDto = (analysis: FoodAnalysis): FoodAnalysisDto => {
     failure_reason: analysis.failureReason,
     has_image: analysis.imagePath !== null,
     description: analysis.description,
+    barcode: analysis.barcode,
     items,
     nutrition:
       items.length === 0

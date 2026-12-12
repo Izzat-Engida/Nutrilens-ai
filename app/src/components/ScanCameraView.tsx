@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
-import { CameraView, useCameraPermissions } from "expo-camera";
+import { CameraView, useCameraPermissions, type BarcodeScanningResult, type BarcodeType } from "expo-camera";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { History, ImageIcon, MessageSquareText, X, Zap, ZapOff } from "lucide-react-native";
 import Button from "@/components/ui/Button";
@@ -21,18 +21,32 @@ type ScanCameraViewProps = {
   onDescribe: () => void;
   /** Open past scans. */
   onHistory: () => void;
+  /** A packaged product's barcode came into view. */
+  onBarcode: (barcode: string) => void;
   /** Busy or offline after a photo: shown in place of the framing hint. */
   notice?: ScanNotice | null;
 };
 
 /** Step 1 of a scan: live camera with close, flash, gallery, shutter, and describing the meal in words. */
-const ScanCameraView = ({ active, flashEnabled, onToggleFlash, onClose, onCapturePhoto, onPickFromGallery, onDescribe, onHistory, notice }: ScanCameraViewProps) => {
+/** Food barcodes: EAN-13/8 (most of the world) and UPC-A/E (North America). */
+const FOOD_BARCODES: BarcodeType[] = ["ean13", "ean8", "upc_a", "upc_e"];
+
+const ScanCameraView = ({ active, flashEnabled, onToggleFlash, onClose, onCapturePhoto, onPickFromGallery, onDescribe, onHistory, onBarcode, notice }: ScanCameraViewProps) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const [isCapturing, setIsCapturing] = useState(false);
+  // The camera reports a barcode on every frame it sees it: act on the first one only.
+  const barcodeSeen = useRef(false);
+
+  const handleBarcode = ({ data }: BarcodeScanningResult) => {
+    const digits = data.replace(/\D/g, "");
+    if (barcodeSeen.current || isCapturing || !/^(\d{8}|\d{12,14})$/.test(digits)) return;
+    barcodeSeen.current = true;
+    onBarcode(digits);
+  };
 
   const capturePhoto = async () => {
     if (!cameraRef.current || isCapturing) return;
@@ -76,7 +90,18 @@ const ScanCameraView = ({ active, flashEnabled, onToggleFlash, onClose, onCaptur
 
   return (
     <View style={styles.screen}>
-      <CameraView ref={cameraRef} active={active} animateShutter enableTorch={flashEnabled} facing="back" mode="picture" style={StyleSheet.absoluteFill} />
+      <CameraView
+        ref={cameraRef}
+        active={active}
+        animateShutter
+        enableTorch={flashEnabled}
+        facing="back"
+        mode="picture"
+        barcodeScannerSettings={{ barcodeTypes: FOOD_BARCODES }}
+        // Paused while a message is up, so a busy lookup isn't retried on every frame.
+        onBarcodeScanned={active && !notice ? handleBarcode : undefined}
+        style={StyleSheet.absoluteFill}
+      />
 
       <View style={[styles.topBar, { top: insets.top + spacing.md }]}>
         {closeButton}
@@ -109,7 +134,7 @@ const ScanCameraView = ({ active, flashEnabled, onToggleFlash, onClose, onCaptur
         </View>
       ) : (
         <View pointerEvents="none" style={styles.hintWrap}>
-          <Text style={styles.hint}>Fit the whole plate in the frame</Text>
+          <Text style={styles.hint}>Fit the whole plate in the frame, or point at a barcode</Text>
         </View>
       )}
 

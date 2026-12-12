@@ -56,8 +56,12 @@ export class TrackingController {
 
   @Delete('weight/:id')
   @HttpCode(204)
-  async remove(@CurrentUser() user: User, @Param('id', EntryId) id: number) {
-    await this.tracking.remove(user.id, id);
+  async remove(
+    @CurrentUser() user: User,
+    @Param('id', EntryId) id: number,
+    @ClientTimeZone() timeZone: string | null,
+  ) {
+    await this.tracking.remove(user, id, timeZone);
   }
 
   @Get('progress')

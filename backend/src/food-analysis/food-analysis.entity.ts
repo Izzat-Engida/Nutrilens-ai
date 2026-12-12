@@ -49,6 +49,10 @@ export class FoodAnalysis {
   @Column({ name: 'image_path', type: 'varchar', length: 255, nullable: true })
   imagePath: string | null;
 
+  /** The packaged product's barcode, for a scan of one. */
+  @Column({ type: 'varchar', length: 14, nullable: true })
+  barcode: string | null;
+
   /** What the user wrote about the meal (the latest hint, after a retry). */
   @Column({ type: 'varchar', length: 500, nullable: true })
   description: string | null;

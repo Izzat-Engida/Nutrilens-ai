@@ -118,6 +118,7 @@ describe('Foods, scans and tips (e2e)', () => {
         failure_reason: null,
         has_image: true,
         description: null,
+        barcode: null,
         items: expect.any(Array),
         nutrition: expect.objectContaining({ calories: expect.any(Number) }),
         created_at: expect.any(String),
@@ -253,6 +254,77 @@ describe('Foods, scans and tips (e2e)', () => {
         .set('Authorization', `Bearer ${tokens.access}`)
         .expect(204);
       expect(existsSync(join(UPLOADS, String(user.id)))).toBe(false);
+    });
+  });
+
+  describe('barcode scans (stand-in products)', () => {
+    it('turns a barcode into one item: a serving with the label’s nutrition', async () => {
+      const user = await newUser();
+      const res = await user
+        .post('/api/food-analysis/barcode/', { barcode: '6161100600013' })
+        .expect(201);
+      expect(res.body).toMatchObject({
+        status: 'completed',
+        failure_reason: null,
+        has_image: false,
+        barcode: '6161100600013',
+        items: [
+          {
+            name: 'Ambo Sparkling water',
+            confidence: 1,
+            grams: 500,
+            nutrition: { calories: 0, protein: 0, carbohydrates: 0, fat: 0 },
+            nutrition_source: 'barcode',
+            alternatives: [],
+          },
+        ],
+      });
+
+      // No serving on the pack: 100 g. Confirming another portion scales the label.
+      const bar = await user
+        .post('/api/food-analysis/barcode/', { barcode: '5000159484695' })
+        .expect(201);
+      expect(bar.body.items[0]).toMatchObject({ grams: 100 });
+      const saved = await user
+        .post(`/api/food-analysis/${bar.body.id}/confirm/`, {
+          items: [{ name: 'Chocolate bar', grams: 45 }],
+        })
+        .expect(200);
+      expect(saved.body.items[0]).toMatchObject({
+        grams: 45,
+        nutrition: {
+          calories: 234,
+          protein: 2.9,
+          carbohydrates: 26.1,
+          fat: 12.6,
+        },
+        nutrition_source: 'barcode',
+      });
+    });
+
+    it('saves an unknown product as not recognised', async () => {
+      const user = await newUser();
+      const res = await user
+        .post('/api/food-analysis/barcode/', { barcode: '0000000000000' })
+        .expect(201);
+      expect(res.body).toMatchObject({
+        status: 'failed',
+        failure_reason: 'unrecognized',
+        barcode: '0000000000000',
+        items: [],
+      });
+    });
+
+    it('refuses something that isn’t a barcode', async () => {
+      const user = await newUser();
+      const res = await user
+        .post('/api/food-analysis/barcode/', { barcode: '12ab' })
+        .expect(400);
+      expect(res.body).toEqual({
+        barcode: [
+          'That barcode can’t be read. Try again, or describe the food.',
+        ],
+      });
     });
   });
 

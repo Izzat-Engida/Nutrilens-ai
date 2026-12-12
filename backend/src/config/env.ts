@@ -52,6 +52,17 @@ export const envSchema = z
     // From Google AI Studio (aistudio.google.com). The free tier is rate limited.
     GEMINI_API_KEY: z.string().optional(),
     GEMINI_MODEL: z.string().min(1).default('gemini-4-hydrogen'),
+    // Barcode lookups. `open-food-facts` (free, no key) or `stand-in` (tests).
+    PRODUCT_LOOKUP: z
+      .enum(['open-food-facts', 'stand-in'])
+      .default('open-food-facts'),
+    OPEN_FOOD_FACTS_URL: z.url().default('https://world.openfoodfacts.org/'),
+    // Open Food Facts asks every app to name itself: "AppName/Version (contact)".
+    OPEN_FOOD_FACTS_USER_AGENT: z.string().min(1).default('NutriLens/0.1'),
+
+    // What writes the Insights tips. `gemini` (same key as above) falls back to
+    // `rules` whenever the model is busy. Unset: gemini when a key is set.
+    TIPS_ENGINE: z.enum(['gemini', 'rules']).optional(),
 
     // The page a password reset email links to (it gets ?token=…, asks for the new
     // password and posts both). Must be http(s): email clients don't open app schemes.
@@ -65,12 +76,25 @@ export const envSchema = z
     message: 'is required when DB_TYPE=postgres',
   })
   .refine(
+    (env) => env.TIPS_ENGINE !== 'gemini' || Boolean(env.GEMINI_API_KEY),
+    {
+      path: ['GEMINI_API_KEY'],
+      message: 'is required when TIPS_ENGINE=gemini',
+    },
+  )
+  .refine(
     (env) => env.FOOD_RECOGNIZER !== 'gemini' || Boolean(env.GEMINI_API_KEY),
     {
       path: ['GEMINI_API_KEY'],
       message: 'is required when FOOD_RECOGNIZER=gemini',
     },
   );
+
+/** The tips engine to use: the one asked for, or Gemini whenever a key is set. */
+export const tipsEngineFor = (
+  env: Pick<Env, 'TIPS_ENGINE' | 'GEMINI_API_KEY'>,
+): 'gemini' | 'rules' =>
+  env.TIPS_ENGINE ?? (env.GEMINI_API_KEY ? 'gemini' : 'rules');
 
 /** The recogniser to use: the one asked for, or Gemini whenever a key is set. */
 export const foodRecognizerFor = (

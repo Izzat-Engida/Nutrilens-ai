@@ -16,7 +16,11 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { User } from '../users/user.entity.js';
-import { AnalyzeFoodDto, ReanalyzeFoodDto } from './dto/analyze-food.dto.js';
+import {
+  AnalyzeFoodDto,
+  ReanalyzeFoodDto,
+  ScanBarcodeDto,
+} from './dto/analyze-food.dto.js';
 import { ConfirmFoodAnalysisDto } from './dto/confirm-food-analysis.dto.js';
 import { FoodAnalysisService } from './food-analysis.service.js';
 import type { UploadedImage } from './image-type.js';
@@ -64,6 +68,13 @@ export class FoodAnalysisController {
     @Body() body: AnalyzeFoodDto,
   ) {
     return this.analysis.analyze(user.id, image, body.description);
+  }
+
+  /** A packaged product by its barcode, as a scan with one item to check and save. */
+  @Post('barcode')
+  @Throttle(SCANS_PER_MINUTE)
+  scanBarcode(@CurrentUser() user: User, @Body() body: ScanBarcodeDto) {
+    return this.analysis.scanBarcode(user.id, body.barcode);
   }
 
   /** Same scan, analysed again with the user's hint (and the same photo, if any). */

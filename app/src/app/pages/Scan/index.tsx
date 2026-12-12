@@ -16,6 +16,7 @@ import {
   useConfirmFoodAnalysisMutation,
   useLazyGetFoodAnalysisQuery,
   useReanalyzeFoodMutation,
+  useScanBarcodeMutation,
 } from '@/store/analysis/foodAnalysisApi';
 import { useScanPhoto } from '@/hooks/useScanPhoto';
 import { useCreateMealMutation } from '@/store/meals/mealsApi';
@@ -30,7 +31,7 @@ const MIN_PORTION_GRAMS = 10;
 
 const BUSY_MESSAGE = 'Lots of scans right now. Try again in a minute.';
 
-type AnalyzingMode = 'photo' | 'description' | 'retry';
+type AnalyzingMode = 'photo' | 'description' | 'retry' | 'barcode';
 
 /** A food from the user's own pick (swap or add): nutrition from the app's food table. */
 const buildFood = ({
@@ -84,7 +85,7 @@ const foodFromItem = (item: FoodAnalysisItem, id: string): DetectedFood => {
       carbs: per(item.nutrition.carbohydrates),
       fat: per(item.nutrition.fat),
     },
-    source: item.nutrition_source === 'food_table' ? 'table' : 'ai',
+    source: item.nutrition_source === 'food_table' ? 'table' : item.nutrition_source === 'barcode' ? 'label' : 'ai',
     addedByUser: false,
     alternatives,
   };
@@ -128,6 +129,7 @@ const ScanScreen = () => {
   const returnStepRef = useRef<ScanStep>('camera');
   const [analyzeFood] = useAnalyzeFoodMutation();
   const [reanalyzeFood] = useReanalyzeFoodMutation();
+  const [scanBarcode] = useScanBarcodeMutation();
   const [confirmFoodAnalysis] = useConfirmFoodAnalysisMutation();
   const [createMeal, { isLoading: isSaving }] = useCreateMealMutation();
   const [loadAnalysis] = useLazyGetFoodAnalysisQuery();
@@ -256,6 +258,12 @@ const ScanScreen = () => {
     run(() => analyzeFood({ description }).unwrap(), 'description', 'describe', () => analyzeDescription(description));
   };
 
+  const lookUpBarcode = (barcode: string) => {
+    setPhotoUri(undefined);
+    setAnalysis(null);
+    run(() => scanBarcode(barcode).unwrap(), 'barcode', 'camera', () => lookUpBarcode(barcode));
+  };
+
   /** The same scan again with the user's hint, from the check or not-found screen. */
   const analyzeAgain = (id: number, hint: string, from: ScanStep) => {
     run(() => reanalyzeFood({ id, description: hint }).unwrap(), 'retry', from, () => analyzeAgain(id, hint, from));
@@ -269,7 +277,7 @@ const ScanScreen = () => {
 
   /** Back to where the meal was given: the camera, or the description to edit. */
   const startOver = () => {
-    if (hasImage) {
+    if (hasImage || analysis?.barcode) {
       resetScan();
       return;
     }
@@ -367,6 +375,7 @@ const ScanScreen = () => {
             setStep('describe');
           }}
           onHistory={() => router.push('/pages/Scan/history')}
+          onBarcode={lookUpBarcode}
           notice={notice}
         />
       )}
@@ -422,6 +431,7 @@ const ScanScreen = () => {
         <ScanNotFoundView
           imageUri={shownPhoto}
           hasImage={hasImage}
+          barcode={Boolean(analysis.barcode)}
           onDiscard={discardScan}
           onRetake={startOver}
           onRetry={(hint) => analyzeAgain(analysis.id, hint, 'notFound')}

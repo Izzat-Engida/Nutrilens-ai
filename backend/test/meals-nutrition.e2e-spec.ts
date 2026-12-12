@@ -362,5 +362,46 @@ describe('Meals and nutrition (e2e)', () => {
         .get('/api/nutrition/history/?from=2025-01-01&to=2026-12-10')
         .expect(400);
     });
+
+    it('keeps each past day’s targets when the profile or weight changes', async () => {
+      const user = await newUser();
+      const goalOn = async (date: string) =>
+        (await user.get(`/api/nutrition/daily/?date=${date}`).expect(200)).body
+          .calorie_goal as number;
+
+      clock.set('2026-12-01T09:00:00Z');
+      await user.post('/api/accounts/profile/', profile).expect(201);
+      const onboarding = await goalOn('2026-12-01');
+
+      // Days before onboarding use the earliest targets known.
+      expect(await goalOn('2026-11-20')).toBe(onboarding);
+
+      clock.set('2026-12-05T09:00:00Z');
+      await user
+        .put('/api/accounts/profile/', { goal: 'maintain_weight' })
+        .expect(200);
+      const maintain = await goalOn('2026-12-05');
+      expect(maintain).toBeGreaterThan(onboarding);
+
+      clock.set('2026-12-08T09:00:00Z');
+      await user.post('/api/tracking/weight/', { weight_kg: 80 }).expect(201);
+      const heavier = await goalOn('2026-12-08');
+      expect(heavier).toBeGreaterThan(maintain);
+
+      const history = await user
+        .get('/api/nutrition/history/?from=2026-12-03&to=2026-12-09')
+        .expect(200);
+      expect(
+        history.body.map((d: { calorie_goal: number }) => d.calorie_goal),
+      ).toEqual([
+        onboarding,
+        onboarding,
+        maintain,
+        maintain,
+        maintain,
+        heavier,
+        heavier,
+      ]);
+    });
   });
 });

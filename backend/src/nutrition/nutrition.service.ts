@@ -3,8 +3,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ValidationFailedException } from '../common/pipes/validation.pipe.js';
 import { MealItem } from '../meals/meal-item.entity.js';
-import { dailyTargetsFor } from '../profile/daily-targets.js';
 import { Profile } from '../profile/profile.entity.js';
+import { targetsByDay } from '../profile/target-history.js';
+import { TargetSnapshot } from '../profile/target-snapshot.entity.js';
 import { addDays, daysInRange } from '../time/local-date.js';
 import { TimeZoneService } from '../time/time-zone.service.js';
 import type { User } from '../users/user.entity.js';
@@ -20,14 +21,17 @@ export const MAX_HISTORY_DAYS = 366;
 /**
  * Daily totals against the user's targets. Nothing is stored: totals are
  * summed from meal items per local day, so editing a meal is reflected at once.
- * Targets come from the current profile (defaults before onboarding) and apply
- * to past days too, as in the app's mock.
+ * Each day is measured against the targets the user had that day (recorded
+ * whenever they change), or the current profile's for a user with no history
+ * yet (defaults before onboarding).
  */
 @Injectable()
 export class NutritionService {
   constructor(
     @InjectRepository(MealItem) private readonly items: Repository<MealItem>,
     @InjectRepository(Profile) private readonly profiles: Repository<Profile>,
+    @InjectRepository(TargetSnapshot)
+    private readonly snapshots: Repository<TargetSnapshot>,
     private readonly timeZones: TimeZoneService,
   ) {}
 
@@ -65,32 +69,17 @@ export class NutritionService {
   }
 
   private async range(userId: number, from: string, to: string) {
-    const [goals, totals] = await Promise.all([
-      this.goals(userId),
+    const [goalsOn, totals] = await Promise.all([
+      targetsByDay(this.snapshots, this.profiles, userId),
       this.totalsByDay(userId, from, to),
     ]);
     const result = [];
     for (let day = from; day <= to; day = addDays(day, 1)) {
       result.push(
-        toDailyNutrition(day, goals, totals.get(day) ?? EMPTY_TOTALS),
+        toDailyNutrition(day, goalsOn(day), totals.get(day) ?? EMPTY_TOTALS),
       );
     }
     return result;
-  }
-
-  private async goals(userId: number) {
-    const profile = await this.profiles.findOneBy({ userId });
-    return dailyTargetsFor(
-      profile && {
-        goal: profile.goal,
-        gender: profile.gender,
-        age: profile.age,
-        height_cm: profile.heightCm,
-        weight_kg: profile.weightKg,
-        activity_level: profile.activityLevel,
-        pace: profile.pace,
-      },
-    );
   }
 
   /** One grouped query for the whole range, not one per day. */

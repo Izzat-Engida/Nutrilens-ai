@@ -18,6 +18,8 @@ export default defineConfig({
       UPLOAD_DIR: TEST_UPLOAD_DIR,
       // Never call Gemini from tests, even when .env has a key.
       FOOD_RECOGNIZER: 'stand-in',
+      TIPS_ENGINE: 'rules',
+      PRODUCT_LOOKUP: 'stand-in',
     },
   },
 });

@@ -15,6 +15,8 @@ type ScanNotFoundViewProps = {
   /** The photo, when the scan had one. */
   imageUri?: string | ImageSource;
   hasImage: boolean;
+  /** The scan was a barcode the product database doesn't know. */
+  barcode?: boolean;
   onDiscard: () => void;
   /** Retake the photo, or rewrite the description when there was no photo. */
   onRetake: () => void;
@@ -27,7 +29,7 @@ type ScanNotFoundViewProps = {
 const PHOTO_HEIGHT = 200;
 
 /** No food found: say what it was and try again, or add the foods by hand. Never a dead end. */
-const ScanNotFoundView = ({ imageUri, hasImage, onDiscard, onRetake, onRetry, onAddManually, notice }: ScanNotFoundViewProps) => {
+const ScanNotFoundView = ({ imageUri, hasImage, barcode = false, onDiscard, onRetake, onRetry, onAddManually, notice }: ScanNotFoundViewProps) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -51,9 +53,13 @@ const ScanNotFoundView = ({ imageUri, hasImage, onDiscard, onRetake, onRetry, on
           </View>
           <View style={styles.heading}>
             <Text style={styles.title} accessibilityRole="header">
-              {hasImage ? "We couldn’t find food in this photo" : "We couldn’t find food in that"}
+              {barcode ? "We couldn’t find this product" : hasImage ? "We couldn’t find food in this photo" : "We couldn’t find food in that"}
             </Text>
-            <Text style={styles.subtitle}>Tell us what you ate and we’ll try again, or add the foods yourself.</Text>
+            <Text style={styles.subtitle}>
+              {barcode
+                ? "Tell us what it is and how much you had, or add the foods yourself."
+                : "Tell us what you ate and we’ll try again, or add the foods yourself."}
+            </Text>
           </View>
           <TextField
             label="What did you eat?"
@@ -78,7 +84,7 @@ const ScanNotFoundView = ({ imageUri, hasImage, onDiscard, onRetake, onRetry, on
         </PressableScale>
         <PressableScale accessibilityRole="button" onPress={onRetake} style={[styles.pillButton, !hasImage && styles.onAurora]}>
           <RefreshCcw size={16} color={hasImage ? colors.onCamera : colors.onSurface} />
-          <Text style={[styles.pillText, !hasImage && styles.pillTextOnAurora]}>{hasImage ? "Retake" : "Edit text"}</Text>
+          <Text style={[styles.pillText, !hasImage && styles.pillTextOnAurora]}>{barcode ? "Scan again" : hasImage ? "Retake" : "Edit text"}</Text>
         </PressableScale>
       </View>
     </KeyboardAvoidingView>

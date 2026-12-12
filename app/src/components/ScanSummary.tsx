@@ -8,7 +8,10 @@ import { radius, fonts, useTheme, useThemedStyles, type ThemeColors } from '@/th
 
 /** "Tibs, Injera +2", or what a scan without foods was. */
 export const scanTitle = (scan: FoodAnalysis) => {
-  if (scan.items.length === 0) return scan.status === 'failed' ? 'No food found' : 'No foods';
+  if (scan.items.length === 0) {
+    if (scan.status !== 'failed') return 'No foods';
+    return scan.barcode ? 'Product not found' : 'No food found';
+  }
   const names = scan.items.map((item) => item.name);
   return names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ');
 };

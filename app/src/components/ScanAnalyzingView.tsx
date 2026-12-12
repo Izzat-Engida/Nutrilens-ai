@@ -9,7 +9,7 @@ import { fonts, radius, spacing, useThemedStyles, type ThemeColors } from "@/the
 type ScanAnalyzingViewProps = {
   imageUri?: string | ImageSource;
   /** What is being read: a photo (default), a description only, or a retry with a hint. */
-  mode?: "photo" | "description" | "retry";
+  mode?: "photo" | "description" | "retry" | "barcode";
   onCancel: () => void;
 };
 
@@ -17,6 +17,7 @@ const COPY = {
   photo: { title: "Reading your plate", copy: "Finding the foods and their portions. This takes a few seconds." },
   description: { title: "Reading your meal", copy: "Finding the foods and portions in what you wrote. This takes a few seconds." },
   retry: { title: "Looking again", copy: "Checking the meal again with your note. This takes a few seconds." },
+  barcode: { title: "Looking up the product", copy: "Finding this barcode and the nutrition on its label." },
 };
 
 /** How long the bar takes to creep to 90%; it never claims to finish on its own. */

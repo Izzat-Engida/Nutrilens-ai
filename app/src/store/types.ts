@@ -88,8 +88,8 @@ export interface FoodAnalysisItem {
   confidence: number | null;
   grams: number;
   nutrition: ScanNutrition;
-  /** `food_table`: from the food table. `ai`: the recogniser's estimate. */
-  nutrition_source: 'food_table' | 'ai';
+  /** `food_table`: from the food table. `ai`: the recogniser's estimate. `barcode`: the product's label. */
+  nutrition_source: 'food_table' | 'ai' | 'barcode';
   alternatives: string[];
 }
 
@@ -100,6 +100,8 @@ export interface FoodAnalysis {
   failure_reason: 'unrecognized' | 'busy' | 'error' | null;
   has_image: boolean;
   description: string | null;
+  /** Set for a scanned packaged product (`POST /api/food-analysis/barcode/`). */
+  barcode: string | null;
   items: FoodAnalysisItem[];
   /** The items added up; null when there are none. */
   nutrition: ScanNutrition | null;

@@ -12,7 +12,7 @@ Casual trackers: everyday people who want a rough, honest picture of what they e
 
 ## Product Purpose
 
-NutriLens lets someone photograph a meal, confirm what was detected, and log it with calories and macros, then see how the day is going against a personal goal. Where possible it adds AI insights and meal suggestions based on their logs and remaining macros. Success is a user who keeps logging most meals because it costs almost no effort.
+NutriLens lets someone photograph a meal (or describe it, or scan a packaged food's barcode), confirm what was detected, and log it with calories and macros, then see how the day is going against a personal goal. It adds AI-written tips based on their own logs, weigh-ins and remaining macros. Success is a user who keeps logging most meals because it costs almost no effort.
 
 ## Positioning
 
@@ -21,17 +21,21 @@ Photo-first logging that works for Ethiopian food (injera, shiro, tibs, kitfo, f
 ## Operating Context
 
 - Primary loop: open app → Scan tab → photograph plate → review detected foods and portions → pick meal type → save → see updated daily totals on Home.
-- Fallback: manual logging (Meals → Log a meal) when a scan fails or for packaged food.
+- Other ways in from the same camera: describe the meal in words, or point at a packaged food's barcode.
+- Fallback: manual logging (Meals → Log a meal) when a scan fails, or retry a scan with a hint.
 - Onboarding collects goal, sex, age, height, weight, activity level, target weight and pace to compute calorie and macro goals.
-- Insights and recommendations are generated on demand from meals, weight history and remaining macros.
+- Insights tips are generated on demand from meals, weight history and remaining macros.
+- Water is tracked per day against a goal from body weight (or one the user sets).
 
 ## Capabilities and Constraints
 
 - Expo / React Native app (`app/`), Android first; iOS and web builds exist but are secondary. Portrait only.
-- Frontend only for now: the app runs against a local mock backend (`app/src/store/mock/mockBackend.ts`). The real backend will be rebuilt in NestJS later; until then no work touches a server.
-- Food recognition is simulated by the mock. Real recognition of Ethiopian dishes is open work for the future backend, not current capability. Nutrition comes from the in-app per-100g table (`app/src/store/utils/foodNutrition.ts`).
-- Barcode scanning is detected by the camera but not yet wired to a product lookup.
-- Google sign-in button exists in the UI but is not implemented.
+- NestJS API (`backend/`): SQLite in development, PostgreSQL planned for production (not deployed yet). The app's on-device mock (`EXPO_PUBLIC_USE_MOCK=1`) is for UI work without a server.
+- Meal recognition: Google Gemini (free tier) from a photo and/or a description, any cuisine, several foods per meal. It is slow (about 5–20 s) and sometimes busy; the app says so and offers a retry. Foods in the in-app table (`foodNutrition.ts`, Ethiopian dishes included) use the table's nutrition; anything else is shown as an "AI estimate".
+- Barcodes: packaged food is looked up in Open Food Facts (free, crowd-sourced); the label's nutrition is used for the portion. Unknown products fall back to describing the food. Coverage of Ethiopian packaged products is thin.
+- Insights tips are written by Gemini from the user's own data, with rule-based tips whenever the AI is unavailable.
+- Past days are measured against the targets the user had on that day, not today's.
+- Sign-in: email and password only. Password reset links are printed by the API in development; there is no mail provider yet.
 - Units: metric (kg, cm, g, kcal) is what the app currently uses.
 
 ## Brand Commitments
@@ -41,7 +45,7 @@ Photo-first logging that works for Ethiopian food (injera, shiro, tibs, kitfo, f
 
 ## Evidence on Hand
 
-No real users, testimonials, accuracy figures or nutrition database exist yet. Do not invent accuracy claims, user counts or reviews.
+No real users, testimonials or accuracy figures exist yet. Nutrition comes from a small in-app food table, AI estimates and Open Food Facts labels, not a verified database. Do not invent accuracy claims, user counts or reviews.
 
 ## Product Principles
 

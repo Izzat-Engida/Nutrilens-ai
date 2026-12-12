@@ -10,6 +10,8 @@ import { ValidationFailedException } from '../common/pipes/validation.pipe.js';
 import { nutritionForPortion } from '../foods/food.mapper.js';
 import { normalizeFoodName } from '../foods/food-names.js';
 import { FoodsService } from '../foods/foods.service.js';
+import { ProductLookupUnavailableError } from '../products/product-lookup.js';
+import { ProductsService } from '../products/products.service.js';
 import { ImageStorage } from '../storage/image-storage.js';
 import type {
   ConfirmFoodAnalysisDto,
@@ -67,6 +69,7 @@ export class FoodAnalysisService {
     private readonly recognizer: FoodRecognizer,
     private readonly images: ImageStorage,
     private readonly foods: FoodsService,
+    private readonly products: ProductsService,
   ) {}
 
   /**
@@ -112,6 +115,73 @@ export class FoodAnalysisService {
           failureReason: outcome.failureReason,
           imagePath,
           description: description ?? null,
+        }),
+      );
+      await this.replaceItems(manager, id, outcome.items);
+      return id;
+    });
+    return this.get(userId, id);
+  }
+
+  /**
+   * A packaged product by its barcode: one item, a serving of it (100 g when
+   * the pack doesn't say), with the label's nutrition. An unknown product is
+   * saved as `failed` / `unrecognized` and an unreachable database as
+   * `failed` / `busy`, like a photo scan, so the app offers the same ways on.
+   */
+  async scanBarcode(userId: number, barcode: string) {
+    let outcome: Outcome;
+    try {
+      const product = await this.products.find(barcode);
+      if (!product) {
+        outcome = {
+          status: 'failed',
+          failureReason: 'unrecognized',
+          items: [],
+        };
+      } else {
+        const grams = product.servingGrams ?? 100;
+        const factor = grams / 100;
+        const name = product.brand
+          ? `${product.brand} ${product.name}`
+          : product.name;
+        outcome = {
+          status: 'completed',
+          failureReason: null,
+          items: [
+            {
+              name: name.slice(0, 100),
+              confidence: 1,
+              grams,
+              calories: Math.round(product.calories * factor),
+              protein: round1(product.protein * factor),
+              carbohydrates: round1(product.carbs * factor),
+              fat: round1(product.fat * factor),
+              nutritionSource: 'barcode',
+              alternatives: '[]',
+            },
+          ],
+        };
+      }
+    } catch (error) {
+      if (!(error instanceof ProductLookupUnavailableError)) throw error;
+      this.logger.error('Product lookup unavailable', {
+        userId,
+        reason:
+          error.cause instanceof Error ? error.cause.message.slice(0, 200) : '',
+      });
+      outcome = { status: 'failed', failureReason: 'busy', items: [] };
+    }
+
+    const id = await this.dataSource.transaction(async (manager) => {
+      const { id } = await manager.getRepository(FoodAnalysis).save(
+        manager.getRepository(FoodAnalysis).create({
+          userId,
+          status: outcome.status,
+          failureReason: outcome.failureReason,
+          imagePath: null,
+          description: null,
+          barcode,
         }),
       );
       await this.replaceItems(manager, id, outcome.items);
@@ -216,7 +286,8 @@ export class FoodAnalysisService {
         confidence: recognized?.confidence ?? null,
         alternatives: recognized?.alternatives ?? '[]',
       };
-      if (food) {
+      // A product's label beats the food table: "Banana chips" is not a banana.
+      if (food && recognized?.nutritionSource !== 'barcode') {
         items.push({
           ...base,
           grams,
