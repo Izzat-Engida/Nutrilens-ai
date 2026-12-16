@@ -5,7 +5,7 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * (43 foods, 19 Ethiopian) as of 2026-12-10. Per 100 g; aliases normalized.
  * Later changes to the food list go in new migrations. is_ethiopian is 1/0 (SQLite booleans).
  */
-const FOODS = [
+export const FOODS = [
   {
     name: 'Injera',
     aliases: '[]',

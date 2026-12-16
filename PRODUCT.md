@@ -30,7 +30,7 @@ Photo-first logging for any cuisine (or a typed description, or a barcode), fast
 ## Capabilities and Constraints
 
 - Expo / React Native app (`app/`), Android first; iOS and web builds exist but are secondary. Portrait only.
-- NestJS API (`backend/`): SQLite in development, PostgreSQL planned for production (not deployed yet). The app's on-device mock (`EXPO_PUBLIC_USE_MOCK=1`) is for UI work without a server.
+- NestJS API (`backend/`): SQLite in development, PostgreSQL (Neon) in production, not deployed yet. The app always needs the API; there is no demo data.
 - Meal recognition: Google Gemini (free tier) from a photo and/or a description, any cuisine, several foods per meal. It is slow (about 5–20 s) and sometimes busy; the app says so and offers a retry. Foods in the in-app table (`foodNutrition.ts`, Ethiopian dishes included) use the table's nutrition; anything else is shown as an "AI estimate".
 - Barcodes: packaged food is looked up in Open Food Facts (free, crowd-sourced); the label's nutrition is used for the portion. Unknown products fall back to describing the food. Coverage of Ethiopian packaged products is thin.
 - Insights tips are written by Gemini from the user's own data, with rule-based tips whenever the AI is unavailable.

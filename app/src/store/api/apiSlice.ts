@@ -7,8 +7,7 @@ import {
 } from '@reduxjs/toolkit/query/react';
 import type { RootState } from '../index';
 import { logout } from '../auth/authSlice';
-import { handleMockRequest, MOCK_SIGNED_IN_TOKEN } from '../mock/mockBackend';
-import { API_URL, USE_MOCK, deviceTimeZone } from './config';
+import { API_URL, deviceTimeZone } from './config';
 import { clerkSignOut, getApiToken } from '../../auth/clerk';
 
 type BaseQuery = BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError>;
@@ -40,15 +39,9 @@ const baseQueryWithSignOut: BaseQuery = async (args, api, extraOptions) => {
   return result;
 };
 
-/** The on-device mock (EXPO_PUBLIC_USE_MOCK=1): any Clerk sign-in is the demo account. */
-const mockBaseQuery: BaseQuery = async (args, api) => {
-  const signedIn = (api.getState() as RootState).auth.signedIn;
-  return handleMockRequest(args, signedIn ? MOCK_SIGNED_IN_TOKEN : null);
-};
-
 export const apiSlice = createApi({
   reducerPath: 'api',
-  baseQuery: USE_MOCK ? mockBaseQuery : baseQueryWithSignOut,
+  baseQuery: baseQueryWithSignOut,
   tagTypes: [
     'Account',
     'Profile',

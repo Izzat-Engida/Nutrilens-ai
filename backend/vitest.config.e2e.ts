@@ -10,6 +10,10 @@ const clerkKeys = generateKeyPairSync('rsa', {
   privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
 });
 
+// Set TEST_DATABASE_URL (an empty, throwaway Postgres database: tests drop
+// everything in it) to run on Postgres; otherwise in-memory SQLite.
+const postgresUrl = process.env.TEST_DATABASE_URL;
+
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
@@ -17,11 +21,15 @@ export default defineConfig({
     root: './',
     include: ['test/**/*.e2e-spec.ts'],
     globalSetup: ['test/support/global-setup.ts'],
-    // Each run gets a fresh in-memory SQLite database. These override .env.
+    // One Postgres database is shared, so test files take turns on it.
+    fileParallelism: !postgresUrl,
+    // Each test app gets a fresh database: in-memory SQLite, or the Postgres
+    // database emptied (dropSchema under NODE_ENV=test). These override .env.
     env: {
       NODE_ENV: 'test',
-      DB_TYPE: 'sqlite',
-      DATABASE_FILE: ':memory:',
+      ...(postgresUrl
+        ? { DB_TYPE: 'postgres', DATABASE_URL: postgresUrl }
+        : { DB_TYPE: 'sqlite', DATABASE_FILE: ':memory:' }),
       // Instance "clerk.nutrilens.test" (the issuer comes from this key).
       CLERK_PUBLISHABLE_KEY: `pk_test_${Buffer.from('clerk.nutrilens.test$').toString('base64')}`,
       CLERK_SECRET_KEY: 'sk_test_unused',

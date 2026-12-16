@@ -1,7 +1,7 @@
 /**
  * Daily calorie and macro targets from a profile: Mifflin-St Jeor BMR, an
- * activity multiplier, then a goal adjustment. Shared by the mock backend (the
- * targets the app shows) and onboarding (the plan preview), so they agree.
+ * activity multiplier, then a goal adjustment. Used by onboarding (the plan
+ * preview); the API has the same formula (backend/src/profile/daily-targets.ts).
  */
 
 export const ACTIVITY_FACTOR: Record<string, number> = {

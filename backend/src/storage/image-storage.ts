@@ -13,6 +13,9 @@ export abstract class ImageStorage {
   /** The photo stored under `key` (from `save`). */
   abstract read(key: string): Promise<Buffer>;
 
+  /** Deletes one photo; a photo that is already gone is not an error. */
+  abstract remove(key: string): Promise<void>;
+
   /** Deletes every photo of the user (account deletion). */
   abstract removeUserImages(userId: number): Promise<void>;
 }

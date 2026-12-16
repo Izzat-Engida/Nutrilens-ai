@@ -3,6 +3,7 @@ import { getDataSourceToken } from '@nestjs/typeorm';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import type { DataSource } from 'typeorm';
+import { Profile } from '../src/profile/profile.entity.js';
 import { WeightEntry } from '../src/tracking/weight-entry.entity.js';
 import {
   createTestApp,
@@ -192,7 +193,8 @@ describe('Profile (e2e)', () => {
     expect(await weighIns(user.id)).toEqual([]);
     const profiles = await app
       .get<DataSource>(getDataSourceToken())
-      .query('SELECT COUNT(*) AS n FROM profiles WHERE user_id = ?', [user.id]);
-    expect(Number(profiles[0].n)).toBe(0);
+      .getRepository(Profile)
+      .countBy({ userId: user.id });
+    expect(profiles).toBe(0);
   });
 });

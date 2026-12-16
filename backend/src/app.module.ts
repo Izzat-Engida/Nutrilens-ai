@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { AuthModule } from './auth/auth.module.js';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
@@ -29,6 +30,8 @@ import { ClerkModule } from './clerk/clerk.module.js';
   imports: [
     ConfigModule.forRoot({ isGlobal: true, cache: true, validate: parseEnv }),
     DatabaseModule,
+    // Daily jobs (old scan photos are deleted after 90 days).
+    ScheduleModule.forRoot(),
 
     // Puts every route behind sign-in (global guard); @Public() opens one.
     // Tokens are Clerk's (AuthModule's ClerkAuthProvider); we issue none.

@@ -11,12 +11,6 @@ export const API_URL = (
   (Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000')
 ).replace(/\/+$/, '');
 
-/**
- * EXPO_PUBLIC_USE_MOCK=1 answers every request from the on-device mock
- * (store/mock/mockBackend.ts) instead of the API: for UI work without a server.
- */
-export const USE_MOCK = process.env.EXPO_PUBLIC_USE_MOCK === '1';
-
 /** The device's time zone, sent with every request so "today" is the user's day. */
 export const deviceTimeZone = () => {
   try {

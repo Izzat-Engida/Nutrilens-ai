@@ -7,12 +7,14 @@ import { FoodsModule } from '../foods/foods.module.js';
 import { FoodsService } from '../foods/foods.service.js';
 import { ProductsModule } from '../products/products.module.js';
 import { StorageModule } from '../storage/storage.module.js';
+import { TimeModule } from '../time/time.module.js';
 import { FoodAnalysisItem } from './food-analysis-item.entity.js';
 import { FoodAnalysisController } from './food-analysis.controller.js';
 import { FoodAnalysis } from './food-analysis.entity.js';
 import { FoodAnalysisService } from './food-analysis.service.js';
 import { FoodRecognizer } from './food-recognizer.js';
 import { GeminiFoodRecognizer } from './gemini-food-recognizer.js';
+import { ScanPhotoCleanupService } from './scan-photo-cleanup.service.js';
 import { StandInFoodRecognizer } from './stand-in-food-recognizer.js';
 
 /**
@@ -27,10 +29,12 @@ const GEMINI_TIMEOUT_MS = 45_000;
     FoodsModule,
     ProductsModule,
     StorageModule,
+    TimeModule,
   ],
   controllers: [FoodAnalysisController],
   providers: [
     FoodAnalysisService,
+    ScanPhotoCleanupService,
     {
       provide: FoodRecognizer,
       inject: [ConfigService, FoodsService],

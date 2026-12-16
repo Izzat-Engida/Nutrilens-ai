@@ -4,6 +4,7 @@ import type { DataSourceOptions, LogLevel } from 'typeorm';
 import type { Env } from '../config/env.js';
 import { postgresMigrations } from './migrations/postgres/migrations.js';
 import { sqliteMigrations } from './migrations/sqlite/migrations.js';
+import { usePostgresUtc } from './postgres-utc.js';
 
 export type DatabaseEnv = Pick<
   Env,
@@ -31,11 +32,15 @@ export const databaseOptions = (env: DatabaseEnv): DataSourceOptions => {
   };
 
   if (env.DB_TYPE === 'postgres') {
+    usePostgresUtc();
     return {
       ...common,
       type: 'postgres',
       url: env.DATABASE_URL,
       migrations: postgresMigrations,
+      // e2e tests on Postgres start each app from an empty database. Only
+      // under NODE_ENV=test, which only the test runner sets.
+      dropSchema: env.NODE_ENV === 'test',
     };
   }
 

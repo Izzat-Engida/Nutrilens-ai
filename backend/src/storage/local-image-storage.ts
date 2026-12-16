@@ -30,6 +30,10 @@ export class LocalImageStorage extends ImageStorage {
     return readFile(join(this.root, key));
   }
 
+  async remove(key: string) {
+    await rm(join(this.root, key), { force: true });
+  }
+
   async removeUserImages(userId: number) {
     await rm(join(this.root, String(userId)), { recursive: true, force: true });
   }

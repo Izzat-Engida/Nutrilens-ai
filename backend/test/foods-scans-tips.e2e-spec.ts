@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { getRepositoryToken } from '@nestjs/typeorm';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import {
@@ -9,14 +10,16 @@ import {
   type RecognizedItem,
   RecognizerBusyError,
 } from '../src/food-analysis/food-recognizer.js';
+import { FoodAnalysis } from '../src/food-analysis/food-analysis.entity.js';
+import { ScanPhotoCleanupService } from '../src/food-analysis/scan-photo-cleanup.service.js';
+import type { Repository } from 'typeorm';
 import {
   createTestApp,
   type FakeClock,
   registerAndLogin,
 } from './support/test-app.js';
 
-// Shapes are the app's contract: app/src/store/analysis/foodAnalysisApi.ts,
-// app/src/store/recommendations/recommendationsApi.ts and app/src/store/types.ts.
+
 const UPLOADS = process.env.UPLOAD_DIR as string;
 const jpeg = (marker: string) =>
   Buffer.concat([
@@ -257,6 +260,44 @@ describe('Foods, scans and tips (e2e)', () => {
     });
   });
 
+  describe('old scan photos', () => {
+    it('deletes photos older than 90 days and keeps the scans', async () => {
+      const owner = await newUser();
+      const old = (await owner.upload(jpeg('plate O')).expect(201)).body;
+      const recent = (await owner.upload(jpeg('plate R')).expect(201)).body;
+      const analyses = app.get<Repository<FoodAnalysis>>(
+        getRepositoryToken(FoodAnalysis),
+      );
+      const now = clock.now().getTime();
+      const daysAgo = (days: number) =>
+        new Date(now - days * 24 * 60 * 60 * 1000);
+      await analyses.update({ id: old.id }, { createdAt: daysAgo(91) });
+      await analyses.update({ id: recent.id }, { createdAt: daysAgo(89) });
+      const oldFile = join(
+        UPLOADS,
+        (await analyses.findOneByOrFail({ id: old.id })).imagePath!,
+      );
+      expect(existsSync(oldFile)).toBe(true);
+
+      const cleanup = app.get(ScanPhotoCleanupService);
+      expect(await cleanup.removeOldPhotos()).toBeGreaterThanOrEqual(1);
+
+      expect(existsSync(oldFile)).toBe(false);
+      const oldScan = await owner
+        .get(`/api/food-analysis/history/${old.id}/`)
+        .expect(200);
+      expect(oldScan.body).toMatchObject({
+        has_image: false,
+        items: old.items,
+      });
+      await owner.get(`/api/food-analysis/${old.id}/image/`).expect(404);
+      await owner.get(`/api/food-analysis/${recent.id}/image/`).expect(200);
+
+    
+      expect(await cleanup.removeOldPhotos()).toBe(0);
+    });
+  });
+
   describe('barcode scans (stand-in products)', () => {
     it('turns a barcode into one item: a serving with the label’s nutrition', async () => {
       const user = await newUser();
@@ -396,8 +437,7 @@ describe('Food analysis with a known recogniser answer (e2e)', () => {
   let answer: () => Promise<RecognizedItem[]>;
   const recognize = vi.fn((_input: MealInput) => answer());
 
-  // Shiro wot is in the food table (its nutrition is replaced by the table's);
-  // lentil soup is not, so the recogniser's estimate is kept.
+
   const plate: RecognizedItem[] = [
     {
       name: 'shiro',
