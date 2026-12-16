@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import sharp from 'sharp';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import {
@@ -21,11 +22,15 @@ import {
 
 
 const UPLOADS = process.env.UPLOAD_DIR as string;
+// A real 8×8 JPEG; the marker after its end (ignored by decoders) makes each
+// test photo different, so the stand-in recogniser's guesses differ too.
+const TINY_JPEG = await sharp({
+  create: { width: 8, height: 8, channels: 3, background: '#c86432' },
+})
+  .jpeg()
+  .toBuffer();
 const jpeg = (marker: string) =>
-  Buffer.concat([
-    Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]),
-    Buffer.from(marker),
-  ]);
+  Buffer.concat([TINY_JPEG, Buffer.from(marker)]);
 const injera = {
   food_name: 'Injera',
   quantity: 150,
@@ -194,6 +199,35 @@ describe('Foods, scans and tips (e2e)', () => {
       expect(long.body).toEqual({
         description: ['Keep the description under 500 characters.'],
       });
+    });
+
+    it('refuses a file that looks like a photo but can’t be opened', async () => {
+      const owner = await newUser();
+      const fake = Buffer.concat([
+        Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+        Buffer.from('not really a jpeg'),
+      ]);
+      const res = await owner.upload(fake).expect(400);
+      expect(res.body).toEqual({
+        image: ['That photo couldn’t be opened. Try another one.'],
+      });
+    });
+
+    it('stores a large photo shrunk to a JPEG', async () => {
+      const owner = await newUser();
+      const big = await sharp({
+        create: { width: 3000, height: 2000, channels: 3, background: '#4a7' },
+      })
+        .png()
+        .toBuffer();
+      const scan = (await owner.upload(big, 'plate.png').expect(201)).body;
+      const photo = await owner
+        .get(`/api/food-analysis/${scan.id}/image/`)
+        .buffer(true)
+        .expect(200);
+      expect(photo.headers['content-type']).toBe('image/jpeg');
+      const meta = await sharp(Buffer.from(photo.body)).metadata();
+      expect([meta.width, meta.height]).toEqual([1280, 853]);
     });
 
     it('refuses photos over 8 MB', async () => {

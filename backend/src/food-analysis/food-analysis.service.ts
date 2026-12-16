@@ -30,6 +30,7 @@ import {
   RecognizerBusyError,
 } from './food-recognizer.js';
 import { detectImageType, type UploadedImage } from './image-type.js';
+import { shrinkPhoto } from './photo-shrink.js';
 
 const notFound = () => new NotFoundException('Scan not found.');
 
@@ -73,7 +74,7 @@ export class FoodAnalysisService {
   ) {}
 
   /**
-   * Stores the photo (if any) and asks the recogniser. A recogniser failure
+   * Shrinks and stores the photo (if any) and asks the recogniser. A recogniser failure
    * is not an error for the user: the scan is saved as `failed` with the
    * reason, and the app offers to retry with a hint or log the meal by hand.
    */
@@ -98,8 +99,14 @@ export class FoodAnalysisService {
           image: ['Send a JPEG, PNG or WebP photo.'],
         });
       }
-      imagePath = await this.images.save(userId, image.buffer, type);
-      input = { bytes: image.buffer, mimeType: MIME_TYPES[type] };
+      const photo = await shrinkPhoto(image.buffer, type);
+      if (!photo) {
+        throw new ValidationFailedException({
+          image: ['That photo couldn’t be opened. Try another one.'],
+        });
+      }
+      imagePath = await this.images.save(userId, photo.bytes, photo.type);
+      input = { bytes: photo.bytes, mimeType: MIME_TYPES[photo.type] };
     }
 
     const outcome = await this.recognize(userId, {

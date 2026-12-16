@@ -35,7 +35,7 @@ import { ClerkModule } from './clerk/clerk.module.js';
 
     // Puts every route behind sign-in (global guard); @Public() opens one.
     // Tokens are Clerk's (AuthModule's ClerkAuthProvider); we issue none.
-    AuthenticationModule.forRoot({ refreshToken: false }),
+    AuthenticationModule.forRoot(),
     ClerkModule,
     // After AuthenticationModule, so limits count per signed-in user.
     RateLimitModule,

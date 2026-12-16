@@ -1,0 +1,46 @@
+# Render blueprint: the NutriLens API on Render's free plan (no card needed).
+# Render dashboard > New > Blueprint > pick this repo. It asks for every
+# `sync: false` value (paste them from backend/.env; never commit them).
+services:
+  - type: web
+    name: nutrilens-api
+    runtime: docker
+    plan: free
+    # Next to the Neon database (us-east-2, Ohio).
+    region: ohio
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    # Only changes to the backend redeploy it.
+    buildFilter:
+      paths:
+        - backend/**
+    healthCheckPath: /ready
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_TYPE
+        value: postgres
+      # Neon pooled connection string; end it with sslmode=verify-full.
+      - key: DATABASE_URL
+        sync: false
+      - key: PHOTO_STORAGE
+        value: s3
+      - key: S3_BUCKET
+        value: uploads
+      - key: AWS_ENDPOINT_URL_S3
+        sync: false
+      - key: AWS_REGION
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: CLERK_SECRET_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: DEFAULT_TIME_ZONE
+        value: Africa/Addis_Ababa

@@ -8,9 +8,9 @@ export interface UploadedImage {
  * The photo's real type, read from its first bytes (the declared content type
  * is chosen by the client and can't be trusted). Null for anything else.
  */
-export const detectImageType = (
-  bytes: Buffer,
-): 'jpg' | 'png' | 'webp' | null => {
+export type ImageType = 'jpg' | 'png' | 'webp';
+
+export const detectImageType = (bytes: Buffer): ImageType | null => {
   if (
     bytes.length >= 3 &&
     bytes[0] === 0xff &&

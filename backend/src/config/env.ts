@@ -46,8 +46,23 @@ export const envSchema = z
     CLERK_JWT_KEY: z.string().optional(),
     CLERK_API_URL: z.url().default('https://api.clerk.com/'),
 
-    // Where meal photos are kept in development (local disk). Production: object storage (phase 8).
+    // Where scan photos are kept: `local` disk (development, tests, self-hosting
+    // with a persistent volume) or `s3`, any S3-compatible bucket (production:
+    // Neon object storage). The S3 settings are the standard AWS_* names, which
+    // `neon deploy` writes into .env.
+    PHOTO_STORAGE: z.enum(['local', 's3']).default('local'),
     UPLOAD_DIR: z.string().min(1).default('data/uploads'),
+    S3_BUCKET: z.string().min(1).default('uploads'),
+    // `https://endpoint/bucket/key` addresses. Neon (whose bucket host names
+    // don't match its TLS certificate) and MinIO need it; `false` for AWS S3.
+    S3_FORCE_PATH_STYLE: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    AWS_ENDPOINT_URL_S3: z.url().optional(),
+    AWS_REGION: z.string().min(1).optional(),
+    AWS_ACCESS_KEY_ID: z.string().min(1).optional(),
+    AWS_SECRET_ACCESS_KEY: z.string().min(1).optional(),
 
     // What recognises meal photos and descriptions. `gemini` needs GEMINI_API_KEY;
     // `stand-in` guesses from the food table (tests, and running without a key).
@@ -72,6 +87,15 @@ export const envSchema = z
     path: ['DATABASE_URL'],
     message: 'is required when DB_TYPE=postgres',
   })
+  .refine(
+    (env) =>
+      env.PHOTO_STORAGE !== 's3' ||
+      Boolean(env.AWS_ACCESS_KEY_ID && env.AWS_SECRET_ACCESS_KEY),
+    {
+      path: ['AWS_ACCESS_KEY_ID'],
+      message: 'and AWS_SECRET_ACCESS_KEY are required when PHOTO_STORAGE=s3',
+    },
+  )
   .refine(
     (env) => env.TIPS_ENGINE !== 'gemini' || Boolean(env.GEMINI_API_KEY),
     {

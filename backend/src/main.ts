@@ -29,4 +29,9 @@ configureApp(app);
 const port = app
   .get<ConfigService<Env, true>>(ConfigService)
   .get('PORT', { infer: true });
+// Keep idle connections open longer than the platform's proxy does (Render,
+// a load balancer), or it reuses one Node already closed and answers 502.
+const server = app.getHttpServer();
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
 await app.listen(port, '0.0.0.0');
