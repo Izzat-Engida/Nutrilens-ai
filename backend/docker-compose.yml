@@ -1,7 +1,8 @@
 # Self-hosting: the API and its own PostgreSQL, photos on a local volume.
 #   cp .env.example .env    # fill in the Clerk keys and GEMINI_API_KEY
 #   docker compose up -d --build
-# The API is then on http://localhost:3000 (API docs at /api/docs).
+# The API is then on http://localhost:3000 (/ready says when it can serve;
+# the /api/docs page exists only in development).
 # Database, photo storage and production settings below override .env.
 
 services:
